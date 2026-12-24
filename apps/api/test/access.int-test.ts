@@ -110,6 +110,29 @@ describe("signing in", () => {
     expect(JSON.stringify(event)).not.toContain(TEST_PASSWORD);
   });
 
+  it("does not accept the bare token from the sign-in body", async () => {
+    const response = await request(server)
+      .post("/api/auth/sign-in/email")
+      .set("origin", WEB_ORIGIN)
+      .set("x-forwarded-for", uniqueAddress())
+      .send({ email: "investor.a@capital.example", password: TEST_PASSWORD });
+    const token: unknown = response.body.token;
+    expect(typeof token).toBe("string");
+    const cookieName = (response.headers["set-cookie"]?.[0] ?? "").split(
+      "=",
+    )[0];
+
+    // The real cookie is the token plus a signature made with our secret.
+    const unsigned = await request(server)
+      .get("/api/me")
+      .set("cookie", `${cookieName}=${String(token)}`);
+    const bearer = await request(server)
+      .get("/api/me")
+      .set("authorization", `Bearer ${String(token)}`);
+    expect(unsigned.status).toBe(401);
+    expect(bearer.status).toBe(401);
+  });
+
   it("ends the session on the server at sign-out", async () => {
     const cookie = await signIn(server, "investor.b@capital.example");
     const token = cookie.split("=")[1]!.split(".")[0]!;

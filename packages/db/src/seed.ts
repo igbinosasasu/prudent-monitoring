@@ -153,12 +153,12 @@ async function ensureOrganisation(
   return { ...created, created: true };
 }
 
+const SEED_PASSWORD_MINIMUM_LENGTH = 12;
+
 /**
  * Creates the reference data and people. Anything already present is left as
  * it is, including passwords, so running it twice changes nothing.
  */
-const SEED_PASSWORD_MINIMUM_LENGTH = 12;
-
 export async function seed(
   db: DatabaseExecutor,
   password: string,

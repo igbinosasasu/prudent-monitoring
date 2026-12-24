@@ -97,5 +97,7 @@ with an error that says so.
 
 ## Checking a deployment
 
-Open `https://<vercel-domain>/api/health`. It must return `{"status":"ok"}`,
-and the home page must show the status as "Running".
+Open `https://<vercel-domain>/api/health`. It must return `{"status":"ok"}`.
+Then open the home page, sign in with a seeded account, reload the portal and
+check you are still signed in, then sign out and check the portal sends you
+back to sign-in.

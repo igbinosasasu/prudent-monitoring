@@ -4,6 +4,7 @@ import { Button } from "@prudent/ui/components/button";
 import { Card } from "@prudent/ui/components/card";
 import { TextField } from "@prudent/ui/components/text-field";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { signIn } from "@/features/session/auth-requests";
@@ -23,6 +24,7 @@ const DEMO_ACCOUNTS = [
 
 export function LoginForm() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +37,8 @@ export function LoginForm() {
     try {
       const result = await signIn(email, password);
       if (result.ok) {
+        // Cleared again here in case the last session ended without sign-out.
+        queryClient.clear();
         router.replace("/");
         router.refresh();
         return;
