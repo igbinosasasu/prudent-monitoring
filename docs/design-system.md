@@ -1,0 +1,127 @@
+# Design system: Quiet ledger
+
+A finance tool that reads like a statement: large clear figures, soft borderless cards on a quiet canvas, and colour only where it means something. Light by default, dark when the user chooses it.
+
+## Theme behaviour
+
+- `next-themes` with `attribute="class"`, `defaultTheme="light"`, `enableSystem={false}`. A new visitor always gets light.
+- The choice is remembered in the browser.
+- Pressing **D** switches theme. Ignore it while focus is in an input, textarea, select or editable element, when Ctrl, Alt or Meta is held, and on key repeat.
+- No flash of the wrong theme on load. `suppressHydrationWarning` on `<html>`.
+- Components use semantic tokens only. No raw hex values and no `dark:` colour overrides in feature code. `dark:` appears only inside the theme switch, to move its thumb and brighten the active icon.
+
+## Colour
+
+| Token                               | Light                 | Dark                  | Use                                                                |
+| ----------------------------------- | --------------------- | --------------------- | ------------------------------------------------------------------ |
+| `background`                        | `#F6F6F4`             | `#0E0F11`             | Page canvas                                                        |
+| `card`                              | `#FFFFFF`             | `#17191C`             | Cards and dialogs                                                  |
+| `foreground`                        | `#14161A`             | `#F2F2F0`             | Main text                                                          |
+| `muted-foreground`                  | `#5F646D`             | `#9BA1AB`             | Labels and help text                                               |
+| `secondary`                         | ink at 4.5%           | ink at 8%             | Secondary buttons, segmented track, neutral badge, hover, skeleton |
+| `secondary-hover`                   | ink at 9%             | ink at 13%            | Hover on secondary                                                 |
+| `thumb`                             | `#FFFFFF`             | `#33373E`             | Raised thumb: segmented control, theme switch, current nav item    |
+| `border`                            | `#E6E5E1`             | `#2A2D33`             | Dividers inside cards, outline badge                               |
+| `input`                             | `#8A8D94`             | `#686E79`             | Form field edges                                                   |
+| `primary`                           | `#14161A`             | `#F2F2F0`             | Main action                                                        |
+| `primary-foreground`                | `#FFFFFF`             | `#14161A`             | Text on the main action                                            |
+| `brand` (also `ring`)               | `#2447B8`             | `#8FA9FF`             | Links, focus ring, chart line                                      |
+| `brand-muted`                       | `#E8EDFB`             | `#18213D`             | Tint behind the Verified badge                                     |
+| `success` / `success-muted`         | `#0B6B43` / `#E4F4EC` | `#6FD3A4` / `#12291F` | Healthy                                                            |
+| `warning` / `warning-muted`         | `#8A5300` / `#FCF0D9` | `#F0BE66` / `#2E2410` | Needs attention                                                    |
+| `destructive` / `destructive-muted` | `#B42318` / `#FDEAE8` | `#FF9C93` / `#331716` | Breach                                                             |
+
+Text pairs measure at least 5:1 in both themes, and field edges at least 3:1. `secondary` is translucent ink so it reads the same on a card and on the canvas; its light value is the largest that keeps muted text at 5:1 on the canvas. The accent is blue because green already means healthy.
+
+## Radius
+
+| Element                                                        | Radius    |
+| -------------------------------------------------------------- | --------- |
+| Cards, table container, dialogs, side panels                   | 20px      |
+| Inputs, selects, menus                                         | 12px      |
+| Buttons, badges, filter pills, segmented control, theme switch | Full pill |
+| Small items inside a card (file row, colour swatch)            | 10px      |
+
+An inner corner is never rounder than the card around it.
+
+## Borders and depth
+
+- Cards have no border. In light, a soft two-layer shadow: `0 1px 2px rgb(20 22 26 / 0.04), 0 4px 16px rgb(20 22 26 / 0.04)`. In dark, no shadow; the lighter card surface gives the depth.
+- Borders are for dividers inside a card and the outline badge, never for edges.
+- Dialogs, menus, drawers and tooltips cast a real shadow: `0 12px 32px` at 12% ink in light, 50% black in dark.
+- The sidebar sits on the canvas with no edge; whitespace separates it from the content.
+- Never put a card inside a card. Use dividers.
+
+## Type
+
+Geologica, through `next/font` in `apps/web/app/fonts.ts`, with `latin` and `latin-ext`: the naira sign is in latin-ext. Reddit Sans and Inter are tested drop-in replacements. Any other font must be checked for the naira sign first. All figures use `tabular-nums`.
+
+| Role            | Size / line                 | Weight                |
+| --------------- | --------------------------- | --------------------- |
+| Headline figure | 44 / 48 (34 / 40 on phones) | 400, tracking -0.03em |
+| Stat figure     | 28 / 34                     | 400, tracking -0.02em |
+| Page title      | 26 / 32                     | 450, tracking -0.02em |
+| Section title   | 17 / 24                     | 450, tracking -0.01em |
+| Body and table  | 14 / 20                     | 400                   |
+| Label           | 13 / 18, muted              | 450                   |
+| Caption         | 12 / 16, muted              | 400                   |
+
+Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500 or above.
+
+## Space and layout
+
+- 4px base. Card padding 24px (20px on phones). Gap between cards 16px. Gap between sections 48px.
+- Content width 1200px at most. Sidebar 240px; below 1024px it becomes a drawer.
+- Controls 40px high, 44px on touch screens. Table rows 56px.
+
+## Components
+
+**Page header.** Title, one line saying what the page answers, main action on the right.
+
+**Headline.** The first line of every home page is the answer, for example "₦130m outstanding", with the context below it in muted body text: "Across 2 transactions. 1 needs attention."
+
+**Stat strip.** One card split by thin vertical dividers that stop short of the card edge: label, figure, one line of context. Two columns on phones.
+
+**Money figure.** In headlines and summaries the unit is smaller and muted (the "m" in ₦130m). In tables and detail, full figure. A figure that opens its source records has a dotted underline.
+
+**Cover meter.** The cover figure, the word for its state, and a thin bar with a mark at 1.0. Unknown cover shows a dash and the reason.
+
+**Status badge.** Pill, tinted background, dark text of the same hue, always a word. Draft is grey, In review amber, Verified blue, Published green, Superseded grey outline.
+
+**Price origin badge.** Outline pill: Feed, Recorded or Simulated, followed by source and age.
+
+**Data table.** Card container, a plain header row of muted labels, 1px row dividers, no zebra stripes, amounts right aligned, whole row clickable with a `secondary` hover and a visible focus. On phones each row becomes a two-line list item.
+
+**Tabs and segmented control.** Page tabs are text with a 2px underline. Short choices use a segmented pill: `secondary` track, `thumb` for the chosen option. Labels never wrap.
+
+**Key and value rows.** Muted label left, value right, divider between.
+
+**Buttons.** Primary is solid ink. Secondary is `secondary`. Quiet is muted text that gains a `secondary` fill on hover. Destructive is tinted (`destructive-muted` with `destructive` text) and fills solid only on hover, so it never outshouts the primary; use it only for actions that remove or reverse. Disabled is the same button at 40% with the reason beside it. One primary button per view.
+
+**Forms.** Label above field, help below, error below in words. Values survive a failed submit. A disabled action says why and who can do it.
+
+**Report review.** A reading column of 720px with a side card holding status, the publish preview, version history and actions. On phones the actions stick to the bottom.
+
+**Loading, empty, error.** Skeletons shaped like the content. Empty states say what will appear and offer the next action. Errors say what happened and what to do: a `destructive` icon in a `destructive-muted` circle, the title in body ink, the explanation muted, and a normal secondary button. Never a red panel behind text.
+
+**Navigation.** Sidebar items are muted text pills; the current page is a `thumb` pill with a card shadow.
+
+**Charts.** One `brand` line, faint horizontal gridlines, no gradient fill. Only where it answers a question.
+
+## Theme switch
+
+- A pill track 64 by 32px in `secondary`, with a sun on the left and a moon on the right. The active icon is in `foreground`, the other muted.
+- A 26px round thumb in `thumb` slides under the active icon in 160ms.
+- The thumb position comes from CSS (`dark:`), so it is right on first paint.
+- Do not use `disableTransitionOnChange`: it would stop the thumb from sliding. Do not add colour transitions to page surfaces.
+- Label for screen readers: "Switch between light and dark theme". Tooltip: "Toggle theme (D)" on an ink pill, with a small `D` key hint beside it on desktop.
+- Lives at the foot of the sidebar and on the sign-in page.
+
+## Formats
+
+- `₦130,000,000` in detail, `₦130m` in summaries, at most one decimal (`₦47.6m`). Below one million, show the full figure.
+- Weight in tonnes. Dates as `24 Dec 2026`.
+
+## Never
+
+Gradients, glass effects, glow, emoji, decorative icons, greetings, stock photos, charts with no question behind them, colour without words.

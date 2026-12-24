@@ -13,6 +13,8 @@ const apiUrl = process.env.API_URL ?? "http://localhost:3001";
 const nextConfig: NextConfig = {
   transpilePackages: ["@prudent/ui", "@prudent/api-client"],
   agentRules: false,
+  // The default bottom-left badge covers the theme switch at the foot of the sidebar.
+  devIndicators: { position: "bottom-right" },
   experimental: {
     agentUpgrade: false,
   },

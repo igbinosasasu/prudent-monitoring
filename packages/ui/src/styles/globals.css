@@ -1,62 +1,139 @@
 @import "tailwindcss";
-@import "tw-animate-css";
 
 @source "../**/*.{ts,tsx}";
 
+/* Tailwind 4 otherwise ties dark: to the operating system, not the chosen theme. */
+@custom-variant dark (&:is(.dark *));
+
 @theme inline {
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, sans-serif;
+
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-thumb: var(--thumb);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-brand-muted: var(--brand-muted);
+  --color-ring: var(--brand);
+  --color-success: var(--success);
+  --color-success-muted: var(--success-muted);
+  --color-warning: var(--warning);
+  --color-warning-muted: var(--warning-muted);
+  --color-destructive: var(--destructive);
+  --color-destructive-muted: var(--destructive-muted);
+
+  --shadow-card: var(--card-shadow);
+  --shadow-raised: var(--raised-shadow);
+}
+
+@theme {
+  /* Geologica runs heavy, so "medium" is a step between regular and medium. */
+  --font-weight-medium: 450;
+
+  --radius-card: 20px;
+  --radius-field: 12px;
+  --radius-inner: 10px;
+
+  --container-content: 1200px;
+
+  --text-headline: 44px;
+  --text-headline--line-height: 48px;
+  --text-headline--letter-spacing: -0.03em;
+  --text-headline--font-weight: 400;
+  --text-headline-compact: 34px;
+  --text-headline-compact--line-height: 40px;
+  --text-headline-compact--letter-spacing: -0.03em;
+  --text-headline-compact--font-weight: 400;
+  --text-figure: 28px;
+  --text-figure--line-height: 34px;
+  --text-figure--letter-spacing: -0.02em;
+  --text-figure--font-weight: 400;
+  --text-page-title: 26px;
+  --text-page-title--line-height: 32px;
+  --text-page-title--letter-spacing: -0.02em;
+  --text-page-title--font-weight: 450;
+  --text-section-title: 17px;
+  --text-section-title--line-height: 24px;
+  --text-section-title--letter-spacing: -0.01em;
+  --text-section-title--font-weight: 450;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
+  --text-label--font-weight: 450;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
 }
 
 :root {
-  --radius: 0.5rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.147 0.004 49.25);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.147 0.004 49.25);
-  --primary: oklch(0.216 0.006 56.043);
-  --primary-foreground: oklch(0.985 0.001 106.423);
-  --secondary: oklch(0.97 0.001 106.424);
-  --secondary-foreground: oklch(0.216 0.006 56.043);
-  --muted: oklch(0.97 0.001 106.424);
-  --muted-foreground: oklch(0.553 0.013 58.071);
-  --accent: oklch(0.97 0.001 106.424);
-  --accent-foreground: oklch(0.216 0.006 56.043);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0.001 106.423);
-  --success: oklch(0.52 0.12 155);
-  --success-foreground: oklch(0.985 0.001 106.423);
-  --border: oklch(0.923 0.003 48.717);
-  --input: oklch(0.923 0.003 48.717);
-  --ring: oklch(0.709 0.01 56.259);
+  --background: #f6f6f4;
+  --card: #ffffff;
+  --foreground: #14161a;
+  --muted-foreground: #5f646d;
+  --secondary: rgb(20 22 26 / 0.045);
+  --secondary-hover: rgb(20 22 26 / 0.09);
+  --thumb: #ffffff;
+  --border: #e6e5e1;
+  --input: #8a8d94;
+  --primary: #14161a;
+  --primary-foreground: #ffffff;
+  --brand: #2447b8;
+  --brand-muted: #e8edfb;
+  --success: #0b6b43;
+  --success-muted: #e4f4ec;
+  --warning: #8a5300;
+  --warning-muted: #fcf0d9;
+  --destructive: #b42318;
+  --destructive-muted: #fdeae8;
+  --card-shadow:
+    0 1px 2px rgb(20 22 26 / 0.04), 0 4px 16px rgb(20 22 26 / 0.04);
+  --raised-shadow: 0 12px 32px rgb(20 22 26 / 0.12);
+}
+
+.dark {
+  --background: #0e0f11;
+  --card: #17191c;
+  --foreground: #f2f2f0;
+  --muted-foreground: #9ba1ab;
+  --secondary: rgb(242 242 240 / 0.08);
+  --secondary-hover: rgb(242 242 240 / 0.13);
+  --thumb: #33373e;
+  --border: #2a2d33;
+  --input: #686e79;
+  --primary: #f2f2f0;
+  --primary-foreground: #14161a;
+  --brand: #8fa9ff;
+  --brand-muted: #18213d;
+  --success: #6fd3a4;
+  --success-muted: #12291f;
+  --warning: #f0be66;
+  --warning-muted: #2e2410;
+  --destructive: #ff9c93;
+  --destructive-muted: #331716;
+  --card-shadow: none;
+  --raised-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-body text-foreground antialiased;
     font-variant-numeric: tabular-nums;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
   }
 }

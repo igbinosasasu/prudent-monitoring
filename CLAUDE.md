@@ -17,6 +17,7 @@ pnpm and Turborepo workspace. `apps/api` is NestJS with Nestia on port 3001,
 - Validate at the edge, throw Nest exceptions, never swallow errors.
 - Nothing unused: files, packages, exports or placeholder text.
 - Solve the problem fully with as few parts as it needs.
+- Every screen follows `docs/design-system.md`.
 - Web data access uses per-feature `queryOptions` and hooks over the generated
   client.
 

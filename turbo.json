@@ -1,7 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalEnv": ["PORT", "API_URL", "VERCEL"],
+  "globalEnv": ["NODE_ENV", "PORT", "API_URL", "VERCEL"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
