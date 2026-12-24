@@ -2,6 +2,7 @@ import { Button } from "@prudent/ui/components/button";
 import { PageHeader } from "@prudent/ui/components/page-header";
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { AwaitingVerification } from "@/features/reports/awaiting-verification";
 import { TransactionList } from "@/features/transactions/transaction-list";
 
 export const metadata = { title: "Transactions | Prudent Monitoring" };
@@ -19,6 +20,7 @@ export default function PrudentHomePage() {
           </Button>
         }
       />
+      <AwaitingVerification />
       <TransactionList portal="prudent" />
     </div>
   );

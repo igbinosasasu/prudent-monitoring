@@ -62,15 +62,6 @@ export interface InvestmentLedger {
   }[];
 }
 
-export interface MilestoneRecord {
-  id: string;
-  title: string;
-  dueOn: string;
-  position: number;
-  /** Completion dates from every published report, earliest wins. */
-  publishedCompletionDates: string[];
-}
-
 @Injectable()
 export class TransactionsRepository {
   constructor(private readonly connection: DatabaseConnection) {}
@@ -136,51 +127,21 @@ export class TransactionsRepository {
   }
 
   /** Call only for a transaction the scope can see; milestones carry no amounts. */
-  async milestones(
+  /** Superseded versions were published too, so publishedAt is the test. */
+  /** Titles of the given milestones that a report version mentions. */
+  async milestonesInReports(
     executor: DatabaseExecutor,
-    transactionId: string,
-  ): Promise<MilestoneRecord[]> {
+    milestoneIds: readonly string[],
+  ): Promise<string[]> {
+    if (milestoneIds.length === 0) return [];
     const rows = await executor
-      .select({
-        id: milestones.id,
-        title: milestones.title,
-        dueOn: milestones.dueOn,
-        position: milestones.position,
-        completedOn: reportMilestones.completedOn,
-      })
-      .from(milestones)
-      .leftJoin(
-        reportMilestones,
-        and(
-          eq(reportMilestones.milestoneId, milestones.id),
-          inArray(
-            reportMilestones.reportVersionId,
-            executor
-              .select({ id: reportVersions.id })
-              .from(reportVersions)
-              .where(isNotNull(reportVersions.publishedAt)),
-          ),
-        ),
-      )
-      .where(eq(milestones.transactionId, transactionId))
-      .orderBy(asc(milestones.position));
-    const byId = new Map<string, MilestoneRecord>();
-    for (const row of rows) {
-      const record = byId.get(row.id) ?? {
-        id: row.id,
-        title: row.title,
-        dueOn: row.dueOn,
-        position: row.position,
-        publishedCompletionDates: [],
-      };
-      if (row.completedOn)
-        record.publishedCompletionDates.push(row.completedOn);
-      byId.set(row.id, record);
-    }
-    return [...byId.values()];
+      .selectDistinct({ title: milestones.title })
+      .from(reportMilestones)
+      .innerJoin(milestones, eq(milestones.id, reportMilestones.milestoneId))
+      .where(inArray(reportMilestones.milestoneId, [...milestoneIds]));
+    return rows.map((row) => row.title);
   }
 
-  /** Superseded versions were published too, so publishedAt is the test. */
   async hasPublishedReport(
     executor: DatabaseExecutor,
     transactionId: string,

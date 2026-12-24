@@ -45,8 +45,14 @@ export const riskAlerts = pgTable(
   (t) => [
     // Re-running the checks after every publish must not stack duplicate
     // alerts; the open one is updated or resolved instead.
-    uniqueIndex("risk_alerts_one_open_per_kind")
-      .on(t.transactionId, t.kind)
+    // Overdue milestones are told apart by milestone, so two can be open at
+    // once; every other kind has no milestone and keys on the empty string.
+    uniqueIndex("risk_alerts_one_open_per_breach")
+      .on(
+        t.transactionId,
+        t.kind,
+        sql`coalesce(${t.details} ->> 'milestoneId', '')`,
+      )
       .where(sql`${t.status} = 'open'`),
     index("risk_alerts_transaction_id_idx").on(t.transactionId),
     // The details carry their own kind so TypeScript can narrow them; this

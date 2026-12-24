@@ -35,3 +35,14 @@ export function formatPercent(bps: number): string {
     .replace(/0+$/, "");
   return `${Math.trunc(bps / 100)}${fraction ? `.${fraction}` : ""}%`;
 }
+
+/** Cover kept as hundredths, 140 as "1.40". */
+export function formatCover(hundredths: number): string {
+  return `${Math.trunc(hundredths / 100)}.${String(hundredths % 100).padStart(2, "0")}`;
+}
+
+/** Bytes as "512 KB" or "3.4 MB", for file sizes. */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(Math.round((bytes / (1024 * 1024)) * 10) / 10).toString()} MB`;
+}

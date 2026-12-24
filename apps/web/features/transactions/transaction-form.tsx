@@ -15,6 +15,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { apiProblem } from "@/features/api-errors/api-problem";
 import { useCommodities } from "@/features/commodities/commodities-queries";
+import { FormSection as Section } from "@/features/forms/form-section";
 import { useFocusFirstError } from "@/features/forms/use-focus-first-error";
 import { useOrganisations } from "@/features/organisations/organisations-queries";
 import {
@@ -577,28 +578,6 @@ export function TransactionForm() {
         </Button>
       </div>
     </form>
-  );
-}
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <Card>
-      <fieldset className="flex min-w-0 flex-col gap-5">
-        <legend className="flex flex-col gap-1 pb-5">
-          <span className="text-section-title">{title}</span>
-          <span className="text-body text-muted-foreground">{description}</span>
-        </legend>
-        {children}
-      </fieldset>
-    </Card>
   );
 }
 

@@ -6,9 +6,11 @@ import { createAuth } from "./auth/auth";
 import type { AppConfig } from "./config";
 import { DatabaseConnection } from "./database.connection";
 import { ErrorFilter } from "./http/error.filter";
-import { APP_CONFIG, AUTH } from "./tokens";
+import { createStorage } from "@prudent/storage";
+import { APP_CONFIG, AUTH, EVIDENCE_STORAGE } from "./tokens";
 
-// What every feature module needs: settings, the database, auth and audit,
+// What every feature module needs: settings, the database, auth, audit and
+// evidence storage,
 // plus the guard and error filter that apply to every route.
 @Global()
 @Module({})
@@ -26,10 +28,17 @@ export class CoreModule {
           useFactory: (connection: DatabaseConnection, audit: AuditService) =>
             createAuth(config, connection.db, audit),
         },
+        { provide: EVIDENCE_STORAGE, useValue: createStorage(config.storage) },
         { provide: APP_GUARD, useClass: AccessGuard },
         { provide: APP_FILTER, useClass: ErrorFilter },
       ],
-      exports: [APP_CONFIG, DatabaseConnection, AuditService, AUTH],
+      exports: [
+        APP_CONFIG,
+        DatabaseConnection,
+        AuditService,
+        AUTH,
+        EVIDENCE_STORAGE,
+      ],
     };
   }
 }

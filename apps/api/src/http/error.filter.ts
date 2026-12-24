@@ -6,6 +6,7 @@ import {
   type ExceptionFilter,
 } from "@nestjs/common";
 import type { Response } from "express";
+import { MulterError } from "multer";
 import { sendError } from "./error-body";
 import {
   INVALID_FIELDS_MESSAGE,
@@ -41,6 +42,19 @@ export class ErrorFilter implements ExceptionFilter {
         fields.length > 0 ? INVALID_FIELDS_MESSAGE : messageOf(exception),
         fields,
       );
+      return;
+    }
+    // Multer reads uploads before the route runs and stops at its limits.
+    if (exception instanceof MulterError) {
+      sendError(response, 400, INVALID_FIELDS_MESSAGE, [
+        {
+          path: "file",
+          message:
+            exception.code === "LIMIT_FILE_SIZE"
+              ? "Choose a file of 4 MB or less."
+              : "Send one file, in the field named file.",
+        },
+      ]);
       return;
     }
     const bodyProblem = bodyParserProblem(exception);

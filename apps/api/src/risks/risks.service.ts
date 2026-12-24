@@ -1,0 +1,250 @@
+import { Injectable } from "@nestjs/common";
+import type { DatabaseExecutor } from "@prudent/db";
+import {
+  alertSeverity,
+  breachKey,
+  currentReport,
+  investorExposure,
+  lagosToday,
+  milestoneCompletedOn,
+  milestoneState,
+  outstandingPrincipal,
+  procurementShortfallBps,
+  riskBreaches,
+  stockCover,
+  unsoldVolumeKg,
+  type RiskAlertDetails,
+} from "@prudent/domain";
+import type { AccessScope } from "../access/access-scope";
+import { AuditService } from "../audit/audit.service";
+import type {
+  AlertFigures,
+  AlertView,
+  Breach,
+  RiskPicture,
+} from "./risk.types";
+import { RisksRepository, type PublishedVersion } from "./risks.repository";
+
+/** A version about to be published, in place of its report's current one. */
+export type Candidate = PublishedVersion;
+
+interface Assessment {
+  picture: RiskPicture;
+  breaches: RiskAlertDetails[];
+  currentVersionId: string | null;
+}
+
+@Injectable()
+export class RisksService {
+  constructor(
+    private readonly risks: RisksRepository,
+    private readonly audit: AuditService,
+  ) {}
+
+  /**
+   * The figures and breaches as they stand, or as they would stand with the
+   * candidate published. Publishing and its preview both come through here.
+   */
+  async assess(
+    executor: DatabaseExecutor,
+    transactionId: string,
+    candidate?: Candidate,
+  ): Promise<Assessment> {
+    const terms = await this.risks.terms(executor, transactionId);
+    const [stored, milestoneRows, ledger, price] = await Promise.all([
+      this.risks.publishedVersions(executor, transactionId),
+      this.risks.milestones(executor, transactionId),
+      this.risks.ledger(executor, transactionId),
+      this.risks.latestPrice(executor, terms.commodityId),
+    ]);
+    const published = candidate
+      ? [
+          ...stored.filter(
+            (version) => version.reportId !== candidate.reportId,
+          ),
+          candidate,
+        ]
+      : stored;
+    const report = currentReport(published);
+    const outstanding = investorExposure(
+      ledger.principals.map((investment) =>
+        outstandingPrincipal(
+          investment.principalKobo,
+          ledger.paid.filter((paid) => paid.investmentId === investment.id),
+        ),
+      ),
+    );
+    const today = lagosToday(new Date());
+    const milestones = milestoneRows.map((milestone) => {
+      const completedOn = milestoneCompletedOn(
+        published.flatMap((version) =>
+          version.completions
+            .filter((completion) => completion.milestoneId === milestone.id)
+            .map((completion) => completion.completedOn),
+        ),
+      );
+      return {
+        ...milestone,
+        completedOn,
+        state: milestoneState(milestone.dueOn, completedOn, today),
+      };
+    });
+    const breaches = riskBreaches({
+      plannedVolumeKg: terms.plannedVolumeKg,
+      thresholdBps: terms.shortfallThresholdBps,
+      report,
+      price,
+      outstandingPrincipalKobo: outstanding,
+      milestones,
+      today,
+    });
+    return {
+      currentVersionId: report?.versionId ?? null,
+      breaches,
+      picture: {
+        figures: {
+          currentReport: report && {
+            id: report.reportId,
+            version: report.version,
+            visitedOn: report.visitedOn,
+          },
+          plannedVolumeKg: terms.plannedVolumeKg,
+          procuredVolumeKg: report?.procuredVolumeKg ?? null,
+          soldVolumeKg: report?.soldVolumeKg ?? null,
+          shortfallBps: report
+            ? procurementShortfallBps(
+                terms.plannedVolumeKg,
+                report.procuredVolumeKg,
+              )
+            : null,
+          shortfallThresholdBps: terms.shortfallThresholdBps,
+          cover: stockCover({
+            hasPublishedReport: report !== null,
+            unsoldVolumeKg: report
+              ? unsoldVolumeKg(report.procuredVolumeKg, report.soldVolumeKg)
+              : 0,
+            priceKoboPerTonne: price?.koboPerTonne ?? null,
+            outstandingPrincipalKobo: outstanding,
+          }),
+          price,
+        },
+        milestones,
+        alerts: breaches.map((details) => breach(details, true)),
+      },
+    };
+  }
+
+  /**
+   * Brings the transaction's alerts in line with the rules: one open alert per
+   * breach, refreshed with the latest inputs, resolved once the breach clears.
+   * Runs inside the caller's transaction; opening and resolving are the
+   * system's own acts, so they are audited without an actor.
+   */
+  async evaluate(
+    executor: DatabaseExecutor,
+    transactionId: string,
+  ): Promise<void> {
+    const { breaches, currentVersionId } = await this.assess(
+      executor,
+      transactionId,
+    );
+    const open = new Map(
+      (await this.risks.alerts(executor, transactionId, true)).map((alert) => [
+        breachKey(alert.details),
+        alert,
+      ]),
+    );
+    for (const details of breaches) {
+      const changes = {
+        severity: alertSeverity(details),
+        details,
+        // An overdue milestone comes from the calendar, not from a report.
+        reportVersionId:
+          details.kind === "milestone_overdue" ? null : currentVersionId,
+      };
+      const existing = open.get(breachKey(details));
+      open.delete(breachKey(details));
+      if (existing) {
+        await this.risks.refresh(executor, existing.id, changes);
+        continue;
+      }
+      const id = await this.risks.open(executor, { transactionId, ...changes });
+      await this.audit.record(executor, {
+        actorId: null,
+        action: "risk_alert.opened",
+        entityType: "risk_alert",
+        entityId: id,
+        transactionId,
+        details: { severity: changes.severity, inputs: details },
+      });
+    }
+    for (const cleared of open.values()) {
+      await this.risks.resolve(executor, cleared.id);
+      await this.audit.record(executor, {
+        actorId: null,
+        action: "risk_alert.resolved",
+        entityType: "risk_alert",
+        entityId: cleared.id,
+        transactionId,
+        details: { kind: cleared.details.kind },
+      });
+    }
+  }
+
+  /** The caller must already have checked the transaction is visible. */
+  async alerts(
+    executor: DatabaseExecutor,
+    scope: AccessScope,
+    transactionId: string,
+  ): Promise<AlertView[]> {
+    const records = await this.risks.alerts(executor, transactionId);
+    return records.map((record) => ({
+      id: record.id,
+      status: record.status,
+      openedAt: record.openedAt.toISOString(),
+      resolvedAt: record.resolvedAt?.toISOString() ?? null,
+      reportVersion: record.reportVersion,
+      ...breach(record.details, scope.party !== "investor", record.severity),
+    }));
+  }
+}
+
+function breach(
+  details: RiskAlertDetails,
+  showOutstanding: boolean,
+  severity = alertSeverity(details),
+): Breach {
+  return { severity, figures: figuresOf(details, showOutstanding) };
+}
+
+function figuresOf(
+  details: RiskAlertDetails,
+  showOutstanding: boolean,
+): AlertFigures {
+  switch (details.kind) {
+    case "procurement_shortfall":
+      return {
+        ...details,
+        shortfallBps: procurementShortfallBps(
+          details.plannedVolumeKg,
+          details.procuredVolumeKg,
+        ),
+      };
+    case "low_stock_cover": {
+      const { outstandingPrincipalKobo, ...rest } = details;
+      const cover = stockCover({
+        hasPublishedReport: true,
+        unsoldVolumeKg: details.unsoldVolumeKg,
+        priceKoboPerTonne: details.priceKoboPerTonne,
+        outstandingPrincipalKobo,
+      });
+      return {
+        ...rest,
+        coverHundredths: cover.known ? cover.coverHundredths : 0,
+        ...(showOutstanding ? { outstandingPrincipalKobo } : {}),
+      };
+    }
+    case "milestone_overdue":
+      return details;
+  }
+}

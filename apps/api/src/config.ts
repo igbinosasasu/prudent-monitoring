@@ -1,4 +1,5 @@
 import { readEnv } from "@prudent/db";
+import { storageConfigFrom, type StorageConfig } from "@prudent/storage";
 
 export interface AppConfig {
   databaseUrl: string;
@@ -8,6 +9,8 @@ export interface AppConfig {
   port: number;
   /** The header the deployment's proxy sets to the caller's address. */
   clientIpHeader: string;
+  /** Where evidence files are kept. */
+  storage: StorageConfig;
 }
 
 const SECRET_MINIMUM_LENGTH = 32;
@@ -42,7 +45,17 @@ export function loadConfig(): AppConfig {
     problems.push("PORT must be a whole number from 1 to 65535");
   }
 
-  if (problems.length > 0 || webOrigin === null) {
+  let storage: StorageConfig | null = null;
+  try {
+    storage = storageConfigFrom(process.env);
+  } catch (error) {
+    // Reported with every other problem below, so one start names them all.
+    problems.push(
+      error instanceof Error ? error.message.replace(/\.$/, "") : String(error),
+    );
+  }
+
+  if (problems.length > 0 || webOrigin === null || storage === null) {
     throw new Error(`Invalid configuration: ${problems.join("; ")}.`);
   }
 
@@ -54,5 +67,6 @@ export function loadConfig(): AppConfig {
     // Which header to trust depends on the proxy in front of the API, which
     // is settled at deployment.
     clientIpHeader: process.env.CLIENT_IP_HEADER ?? "x-forwarded-for",
+    storage,
   };
 }

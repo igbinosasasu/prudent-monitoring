@@ -1,0 +1,94 @@
+export type AlertKind =
+  "procurement_shortfall" | "low_stock_cover" | "milestone_overdue";
+export type AlertSeverity = "warning" | "critical";
+
+export type CoverView =
+  | {
+      known: true;
+      /** Cover times 100, rounded down: 140 reads 1.40. */
+      coverHundredths: number;
+      low: boolean;
+    }
+  | {
+      known: false;
+      reason:
+        "no_published_report" | "nothing_outstanding" | "all_sold" | "no_price";
+    };
+
+export interface PriceView {
+  koboPerTonne: number;
+  observedOn: string;
+  sourceName: string;
+}
+
+/** What the current published report says, measured against the plan. */
+export interface MonitoringFigures {
+  /** The report with the latest visit date; null before the first is published. */
+  currentReport: { id: string; version: number; visitedOn: string } | null;
+  plannedVolumeKg: number;
+  procuredVolumeKg: number | null;
+  soldVolumeKg: number | null;
+  /** Shortfall against plan in basis points; null without a report. */
+  shortfallBps: number | null;
+  shortfallThresholdBps: number;
+  cover: CoverView;
+  price: PriceView | null;
+}
+
+export interface MilestoneProgress {
+  id: string;
+  title: string;
+  dueOn: string;
+  position: number;
+  state: "completed" | "upcoming" | "overdue";
+  completedOn: string | null;
+}
+
+export type AlertFigures =
+  | {
+      kind: "procurement_shortfall";
+      plannedVolumeKg: number;
+      procuredVolumeKg: number;
+      thresholdBps: number;
+      shortfallBps: number;
+    }
+  | {
+      kind: "low_stock_cover";
+      unsoldVolumeKg: number;
+      priceKoboPerTonne: number;
+      priceObservedOn: string;
+      priceSourceName: string;
+      coverHundredths: number;
+      /**
+       * Left out for an investor: with the cover it would reveal what the
+       * other investors are owed.
+       */
+      outstandingPrincipalKobo?: number;
+    }
+  | {
+      kind: "milestone_overdue";
+      milestoneId: string;
+      title: string;
+      dueOn: string;
+    };
+
+export interface Breach {
+  severity: AlertSeverity;
+  figures: AlertFigures;
+}
+
+export interface AlertView extends Breach {
+  id: string;
+  status: "open" | "resolved";
+  openedAt: string;
+  resolvedAt: string | null;
+  /** The report version the alert was raised or last refreshed from. */
+  reportVersion: { reportId: string; version: number } | null;
+}
+
+/** Everything publishing would change, worked out by the same functions. */
+export interface RiskPicture {
+  figures: MonitoringFigures;
+  milestones: MilestoneProgress[];
+  alerts: Breach[];
+}

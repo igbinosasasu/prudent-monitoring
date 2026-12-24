@@ -17,7 +17,11 @@ import {
 } from "@prudent/ui/lib/format";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { CoverMeter } from "@prudent/ui/components/cover-meter";
 import { isNotFound } from "@/features/api-errors/api-problem";
+import { MonitoringTab } from "@/features/reports/monitoring-tab";
+import { AlertList } from "@/features/risks/alert-list";
+import { coverReading } from "@/features/risks/cover-reading";
 import { NotFound } from "@/features/not-found/not-found";
 import type { Portal } from "@/features/session/portals";
 import {
@@ -27,8 +31,15 @@ import {
 
 const TABS = [
   { value: "overview", label: "Overview" },
+  { value: "monitoring", label: "Monitoring" },
   { value: "money", label: "Money" },
+  { value: "risks", label: "Risks" },
 ] as const;
+type Tab = (typeof TABS)[number]["value"];
+
+function tabFrom(value: string | null): Tab {
+  return TABS.find((tab) => tab.value === value)?.value ?? "overview";
+}
 
 const STATUS_LABELS: Record<Detail["status"], string> = {
   active: "Active",
@@ -53,7 +64,7 @@ export function TransactionDetail({
   id: string;
 }) {
   const transaction = useTransaction(id);
-  const tab = useSearchParams().get("tab") === "money" ? "money" : "overview";
+  const tab = tabFrom(useSearchParams().get("tab"));
 
   if (transaction.isPending) {
     return (
@@ -90,10 +101,7 @@ export function TransactionDetail({
   }
 
   const detail = transaction.data;
-  const principal = detail.investments.reduce(
-    (total, investment) => total + investment.principalKobo,
-    0,
-  );
+  const { monitoring } = detail;
   const nextMilestone = detail.milestones.find(
     (milestone) => milestone.state !== "completed",
   );
@@ -133,18 +141,28 @@ export function TransactionDetail({
           }
         />
         <Stat
-          label="Principal"
-          figure={<MoneyFigure kobo={principal} style="summary" />}
+          label="Procured against plan"
+          figure={
+            monitoring.procuredVolumeKg === null
+              ? "-"
+              : `${formatTonnes(monitoring.procuredVolumeKg)} of ${formatTonnes(monitoring.plannedVolumeKg)}`
+          }
           context={
-            portal === "investor"
-              ? "Your investment"
-              : `From ${detail.investments.length} ${detail.investments.length === 1 ? "investor" : "investors"}`
+            monitoring.shortfallBps === null
+              ? "No report has been published yet"
+              : monitoring.shortfallBps === 0
+                ? "On plan"
+                : `${formatPercent(monitoring.shortfallBps)} behind plan, alert at ${formatPercent(monitoring.shortfallThresholdBps)}`
           }
         />
         <Stat
-          label="Planned volume"
-          figure={formatTonnes(detail.plannedVolumeKg)}
-          context={`${formatDate(detail.startsOn)} to ${formatDate(detail.endsOn)}`}
+          label="Stock cover"
+          figure={<CoverMeter cover={coverReading(monitoring.cover)} />}
+          context={
+            monitoring.cover.known
+              ? "Unsold stock at market price against what is owed"
+              : null
+          }
         />
         <Stat
           label="Next milestone"
@@ -176,11 +194,12 @@ export function TransactionDetail({
             </PageTab>
           ))}
         </PageTabs>
-        {tab === "money" ? (
-          <MoneyTab detail={detail} portal={portal} />
-        ) : (
-          <OverviewTab detail={detail} />
+        {tab === "overview" && <OverviewTab detail={detail} />}
+        {tab === "monitoring" && (
+          <MonitoringTab portal={portal} transactionId={id} />
         )}
+        {tab === "money" && <MoneyTab detail={detail} portal={portal} />}
+        {tab === "risks" && <AlertList portal={portal} transactionId={id} />}
       </div>
     </div>
   );

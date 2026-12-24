@@ -13,6 +13,7 @@ const routeDiscovery: AppConfig = {
   webOrigin: "http://localhost:3000",
   port: 3001,
   clientIpHeader: "x-forwarded-for",
+  storage: { driver: "local", directory: "route-discovery-never-writes" },
 };
 
 const config: INestiaConfig = {

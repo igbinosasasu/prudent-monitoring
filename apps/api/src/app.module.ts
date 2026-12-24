@@ -5,6 +5,7 @@ import { CoreModule } from "./core.module";
 import { HealthModule } from "./health/health.module";
 import { MeModule } from "./me/me.module";
 import { OrganisationsModule } from "./organisations/organisations.module";
+import { ReportsModule } from "./reports/reports.module";
 import { TransactionsModule } from "./transactions/transactions.module";
 
 @Module({})
@@ -21,6 +22,7 @@ export class AppModule {
         OrganisationsModule,
         CommoditiesModule,
         TransactionsModule,
+        ReportsModule,
       ],
     };
   }

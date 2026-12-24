@@ -32,7 +32,8 @@ pnpm bootstrap
 pnpm dev
 ```
 
-`pnpm bootstrap` creates `.env` from `.env.example` if it does not exist,
+`pnpm bootstrap` creates `.env` from `.env.example` in `apps/api`, `apps/web`
+and `packages/db` where one does not exist,
 applies the database migrations and seeds the demo people. Open
 http://localhost:3000 and sign in.
 

@@ -14,6 +14,7 @@ import type {
   UpdateTransactionInput,
 } from "./transaction.types";
 import { TransactionsService } from "./transactions.service";
+import type { AlertView } from "../risks/risk.types";
 
 @Controller("transactions")
 export class TransactionsController {
@@ -32,6 +33,15 @@ export class TransactionsController {
     @TypedParam("id") id: string & tags.Format<"uuid">,
   ): Promise<TransactionDetail> {
     return this.transactions.read(scope, id);
+  }
+
+  @Roles(...ALL_ROLES)
+  @TypedRoute.Get(":id/alerts")
+  alerts(
+    @Scope() scope: AccessScope,
+    @TypedParam("id") id: string & tags.Format<"uuid">,
+  ): Promise<AlertView[]> {
+    return this.transactions.alerts(scope, id);
   }
 
   @Roles(...PRUDENT_ROLES)

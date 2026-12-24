@@ -9,3 +9,5 @@ export * as me from "./me/index";
 export * as organisations from "./organisations/index";
 export * as commodities from "./commodities/index";
 export * as transactions from "./transactions/index";
+export * as reports from "./reports/index";
+export * as evidence from "./evidence/index";

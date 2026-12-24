@@ -1,4 +1,6 @@
 import { NestFactory } from "@nestjs/core";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { testDatabaseUrl } from "@prudent/db/testing";
 import request from "supertest";
@@ -11,6 +13,7 @@ import { AUTH } from "../dist/tokens.js";
 
 export const TEST_PASSWORD = "test-password-for-prudent";
 export const WEB_ORIGIN = "http://localhost:3000";
+export const TEST_STORAGE_DIR = join(tmpdir(), "prudent-test-evidence");
 
 export function testConfig(): AppConfig {
   return {
@@ -19,6 +22,7 @@ export function testConfig(): AppConfig {
     webOrigin: WEB_ORIGIN,
     port: 0,
     clientIpHeader: "x-forwarded-for",
+    storage: { driver: "local", directory: TEST_STORAGE_DIR },
   };
 }
 

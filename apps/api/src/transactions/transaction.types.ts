@@ -1,3 +1,4 @@
+import type { MilestoneProgress, MonitoringFigures } from "../risks/risk.types";
 import type { tags } from "typia";
 
 export type TransactionStatus = "active" | "completed" | "cancelled";
@@ -31,17 +32,6 @@ export interface InvestmentView {
   closed: boolean;
 }
 
-export interface MilestoneView {
-  id: string;
-  title: string;
-  /** YYYY-MM-DD */
-  dueOn: string;
-  position: number;
-  state: "completed" | "upcoming" | "overdue";
-  /** YYYY-MM-DD, from the earliest published report that completed it. */
-  completedOn: string | null;
-}
-
 export interface TransactionDetail extends TransactionSummary {
   activity: string;
   location: string;
@@ -55,7 +45,8 @@ export interface TransactionDetail extends TransactionSummary {
   shortfallThresholdBps: number;
   /** An investor sees only its own investment. */
   investments: InvestmentView[];
-  milestones: MilestoneView[];
+  milestones: MilestoneProgress[];
+  monitoring: MonitoringFigures;
   /** True once a report is published: the terms can no longer change. */
   termsLocked: boolean;
 }

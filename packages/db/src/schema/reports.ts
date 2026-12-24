@@ -47,6 +47,8 @@ export const reportVersions = pgTable(
     procuredVolumeKg: wholeNumber().notNull(),
     soldVolumeKg: wholeNumber().notNull(),
     amendmentReason: text(),
+    // Why a verifier sent the version back; kept until it is submitted again.
+    returnNote: text(),
     authorId: text()
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
@@ -126,7 +128,9 @@ export const evidence = pgTable(
     fileName: text().notNull(),
     contentType: text().notNull(),
     sizeBytes: wholeNumber().notNull(),
-    storageKey: text().notNull().unique("evidence_storage_key_unique"),
+    // An amendment copies the earlier version's evidence rows, so one stored
+    // file can back several versions; within a version it appears once.
+    storageKey: text().notNull(),
     sha256: text().notNull(),
     uploadedBy: text()
       .notNull()
@@ -135,6 +139,11 @@ export const evidence = pgTable(
   },
   (t) => [
     index("evidence_report_version_id_idx").on(t.reportVersionId),
+    unique("evidence_version_storage_key_unique").on(
+      t.reportVersionId,
+      t.storageKey,
+    ),
+    index("evidence_storage_key_idx").on(t.storageKey),
     check("evidence_size_positive", sql`${t.sizeBytes} > 0`),
     check("evidence_sha256_format", sql`${t.sha256} ~ '^[0-9a-f]{64}$'`),
   ],

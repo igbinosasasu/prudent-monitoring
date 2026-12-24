@@ -6,9 +6,6 @@ import {
 import type { DatabaseExecutor } from "@prudent/db";
 import {
   investorExposure,
-  lagosToday,
-  milestoneCompletedOn,
-  milestoneState,
   outstandingPrincipal,
   transactionTermsProblems,
 } from "@prudent/domain";
@@ -18,6 +15,8 @@ import { DatabaseConnection } from "../database.connection";
 import type { FieldProblem } from "../http/error-body";
 import { InvalidFieldsException } from "../http/invalid-fields";
 import { OrganisationsRepository } from "../organisations/organisations.repository";
+import type { AlertView } from "../risks/risk.types";
+import { RisksService } from "../risks/risks.service";
 import type {
   CreateTransactionInput,
   InvestmentInput,
@@ -43,6 +42,7 @@ export class TransactionsService {
     private readonly transactions: TransactionsRepository,
     private readonly organisations: OrganisationsRepository,
     private readonly audit: AuditService,
+    private readonly risks: RisksService,
   ) {}
 
   async list(scope: AccessScope): Promise<TransactionSummary[]> {
@@ -60,6 +60,14 @@ export class TransactionsService {
 
   read(scope: AccessScope, id: string): Promise<TransactionDetail> {
     return this.detail(this.connection.db, scope, id);
+  }
+
+  async alerts(scope: AccessScope, id: string): Promise<AlertView[]> {
+    const { db } = this.connection;
+    if (!(await this.transactions.find(db, scope, id))) {
+      throw new NotFoundException(NOT_FOUND);
+    }
+    return this.risks.alerts(db, scope, id);
   }
 
   async create(
@@ -139,6 +147,18 @@ export class TransactionsService {
           }
         });
         throwIfFields(problems);
+        const keptIds = new Set(milestones.map((milestone) => milestone.id));
+        const mentioned = await this.transactions.milestonesInReports(
+          tx,
+          before.milestones
+            .filter((milestone) => !keptIds.has(milestone.id))
+            .map((milestone) => milestone.id),
+        );
+        if (mentioned.length > 0) {
+          throw new ConflictException(
+            `A draft report marks ${mentioned.map((title) => `"${title}"`).join(", ")} complete, so it cannot be removed. Take it out of that report first.`,
+          );
+        }
         const placed = milestones.map((milestone, index) => ({
           ...milestone,
           position: index + 1,
@@ -159,6 +179,8 @@ export class TransactionsService {
         );
       }
 
+      // New due dates can make a milestone overdue, or no longer overdue.
+      await this.risks.evaluate(tx, id);
       const after = await this.detail(tx, scope, id);
       await this.audit.record(tx, {
         actorId: scope.userId,
@@ -181,12 +203,11 @@ export class TransactionsService {
     // The same answer whether the transaction does not exist or belongs to
     // someone else, so a caller cannot learn which.
     if (!record) throw new NotFoundException(NOT_FOUND);
-    const [ledger, milestones, termsLocked] = await Promise.all([
+    const [ledger, assessment, termsLocked] = await Promise.all([
       this.transactions.ledger(executor, scope, [id]),
-      this.transactions.milestones(executor, id),
+      this.risks.assess(executor, id),
       this.transactions.hasPublishedReport(executor, id),
     ]);
-    const today = lagosToday(new Date());
     const investments = investmentViews(ledger);
     return {
       ...summary(
@@ -204,19 +225,8 @@ export class TransactionsService {
       projectedSalePriceKoboPerTonne: record.projectedSalePriceKoboPerTonne,
       shortfallThresholdBps: record.shortfallThresholdBps,
       investments,
-      milestones: milestones.map((milestone) => {
-        const completedOn = milestoneCompletedOn(
-          milestone.publishedCompletionDates,
-        );
-        return {
-          id: milestone.id,
-          title: milestone.title,
-          dueOn: milestone.dueOn,
-          position: milestone.position,
-          state: milestoneState(milestone.dueOn, completedOn, today),
-          completedOn,
-        };
-      }),
+      milestones: assessment.picture.milestones,
+      monitoring: assessment.picture.figures,
       termsLocked,
     };
   }

@@ -12,6 +12,7 @@ describe("canChangeReportStatus", () => {
     ["in_review", "verified"],
     ["in_review", "draft"],
     ["verified", "published"],
+    ["verified", "draft"],
     ["published", "superseded"],
   ];
 
@@ -33,12 +34,12 @@ describe("currentReport", () => {
   const march = {
     name: "march",
     visitedOn: "2026-03-10",
-    createdAt: new Date("2026-03-11T09:00:00Z"),
+    publishedAt: new Date("2026-03-11T09:00:00Z"),
   };
   const february = {
     name: "february",
     visitedOn: "2026-02-10",
-    createdAt: new Date("2026-04-01T09:00:00Z"),
+    publishedAt: new Date("2026-04-01T09:00:00Z"),
   };
 
   it("is null with nothing published", () => {
@@ -50,11 +51,11 @@ describe("currentReport", () => {
     expect(currentReport([february, march])?.name).toBe("march");
   });
 
-  it("breaks a tie on visit date with the report created later", () => {
+  it("breaks a tie on visit date with the report published later", () => {
     const sameDayLater = {
-      name: "same day, created later",
+      name: "same day, published later",
       visitedOn: march.visitedOn,
-      createdAt: new Date("2026-03-12T09:00:00Z"),
+      publishedAt: new Date("2026-03-12T09:00:00Z"),
     };
     expect(currentReport([sameDayLater, march])?.name).toBe(sameDayLater.name);
     expect(currentReport([march, sameDayLater])?.name).toBe(sameDayLater.name);

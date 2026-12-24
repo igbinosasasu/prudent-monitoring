@@ -11,7 +11,8 @@ export type ReportStatus = (typeof REPORT_STATUSES)[number];
 const allowedChanges: Record<ReportStatus, readonly ReportStatus[]> = {
   draft: ["in_review"],
   in_review: ["verified", "draft"],
-  verified: ["published"],
+  // A verifier may still send back a verified version, before publishing.
+  verified: ["published", "draft"],
   published: ["superseded"],
   superseded: [],
 };
@@ -26,7 +27,7 @@ export function canChangeReportStatus(
 export interface PublishedReport {
   /** Calendar date, YYYY-MM-DD. */
   visitedOn: string;
-  createdAt: Date;
+  publishedAt: Date;
 }
 
 // Ordered by when the visit happened, not when it was published: figures from
@@ -40,7 +41,7 @@ export function currentReport<T extends PublishedReport>(
       current === null ||
       report.visitedOn > current.visitedOn ||
       (report.visitedOn === current.visitedOn &&
-        report.createdAt.getTime() > current.createdAt.getTime())
+        report.publishedAt.getTime() > current.publishedAt.getTime())
     ) {
       current = report;
     }

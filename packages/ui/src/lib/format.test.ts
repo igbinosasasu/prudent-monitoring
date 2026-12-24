@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatPercent, formatTonnes } from "./format";
+import {
+  formatCover,
+  formatDate,
+  formatFileSize,
+  formatPercent,
+  formatTonnes,
+} from "./format";
 
 describe("formats", () => {
   it("writes dates as 24 Dec 2026", () => {
@@ -17,5 +23,21 @@ describe("formats", () => {
     expect(formatPercent(1000)).toBe("10%");
     expect(formatPercent(1250)).toBe("12.5%");
     expect(formatPercent(5)).toBe("0.05%");
+  });
+});
+
+describe("formatCover", () => {
+  it("shows hundredths with two places", () => {
+    expect(formatCover(140)).toBe("1.40");
+    expect(formatCover(85)).toBe("0.85");
+    expect(formatCover(1205)).toBe("12.05");
+  });
+});
+
+describe("formatFileSize", () => {
+  it("shows kilobytes below a megabyte and megabytes above", () => {
+    expect(formatFileSize(10)).toBe("1 KB");
+    expect(formatFileSize(524_288)).toBe("512 KB");
+    expect(formatFileSize(3_565_158)).toBe("3.4 MB");
   });
 });

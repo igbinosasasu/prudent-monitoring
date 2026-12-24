@@ -13,3 +13,5 @@ apps/api/swagger.json
 apps/web/next-env.d.ts
 *.tsbuildinfo
 .DS_Store
+# Evidence kept by the local storage driver
+apps/api/storage/

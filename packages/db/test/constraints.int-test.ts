@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   auditEvents,
   evidence,
+  monitoringReports,
   repayments,
   reportMilestones,
   reportVersions,
@@ -285,7 +286,7 @@ describe("risk alerts", () => {
     const error = await refusal(db, () =>
       db.insert(riskAlerts).values(alphaShortfall(transaction.id)),
     );
-    expect(error.constraint).toBe("risk_alerts_one_open_per_kind");
+    expect(error.constraint).toBe("risk_alerts_one_open_per_breach");
   });
 
   rolledBack(
@@ -499,4 +500,95 @@ describe("organisations and roles", () => {
       expect(error.constraint).toBe("transactions_investee_fk");
     },
   );
+});
+
+describe("report headings and shared evidence", () => {
+  rolledBack(
+    "lets a report's title and visit change while version 1 is a draft",
+    async (db) => {
+      const { report } = await seedAlpha(db);
+      await db.insert(reportVersions).values(draftVersion(report.id));
+      const [changed] = await db
+        .update(monitoringReports)
+        .set({ title: "March visit, revised", visitedOn: "2026-03-09" })
+        .where(eq(monitoringReports.id, report.id))
+        .returning();
+      expect(changed).toMatchObject({
+        title: "March visit, revised",
+        visitedOn: "2026-03-09",
+      });
+    },
+  );
+
+  rolledBack(
+    "refuses to change the visit date once version 1 is submitted",
+    async (db) => {
+      const { report } = await seedAlpha(db);
+      await db.insert(reportVersions).values(publishedVersion(report.id, 1));
+      const error = await refusal(db, () =>
+        db
+          .update(monitoringReports)
+          .set({ visitedOn: "2026-04-30" })
+          .where(eq(monitoringReports.id, report.id)),
+      );
+      expect(error.message).toBe(
+        `Report ${report.id} has been submitted: its title and visit date can change only while version 1 is a draft`,
+      );
+    },
+  );
+
+  rolledBack(
+    "lets an amendment keep the earlier version's file",
+    async (db) => {
+      const { report } = await seedAlpha(db);
+      const [first] = await db
+        .insert(reportVersions)
+        .values(draftVersion(report.id))
+        .returning();
+      await db.insert(evidence).values(warehousePhoto(first!.id));
+      await db
+        .update(reportVersions)
+        .set({
+          status: "published",
+          verifierId: VERIFIER_ID,
+          verifiedAt: new Date(),
+          publishedAt: new Date(),
+        })
+        .where(eq(reportVersions.id, first!.id));
+      const [second] = await db
+        .insert(reportVersions)
+        .values({
+          ...draftVersion(report.id),
+          version: 2,
+          amendmentReason: "Recount",
+        })
+        .returning();
+      const copied = await db
+        .insert(evidence)
+        .values({ ...warehousePhoto(first!.id), reportVersionId: second!.id })
+        .returning();
+      expect(copied).toHaveLength(1);
+    },
+  );
+
+  rolledBack("keeps two overdue milestones open at once", async (db) => {
+    const { transaction, milestone } = await seedAlpha(db);
+    const overdue = (milestoneId: string) => ({
+      transactionId: transaction.id,
+      kind: "milestone_overdue" as const,
+      severity: "warning" as const,
+      details: {
+        kind: "milestone_overdue" as const,
+        milestoneId,
+        title: "First 50 tonnes in store",
+        dueOn: "2026-03-31",
+      },
+    });
+    await db.insert(riskAlerts).values(overdue(milestone.id));
+    await db.insert(riskAlerts).values(overdue("another-milestone"));
+    const error = await refusal(db, () =>
+      db.insert(riskAlerts).values(overdue(milestone.id)),
+    );
+    expect(error.constraint).toBe("risk_alerts_one_open_per_breach");
+  });
 });

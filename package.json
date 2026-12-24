@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "bootstrap": "(cp -n .env.example .env || true) && pnpm db:migrate && pnpm db:seed",
+    "bootstrap": "for dir in apps/api apps/web packages/db; do cp -n $dir/.env.example $dir/.env || true; done && pnpm db:migrate && pnpm db:seed",
     "dev": "turbo dev",
     "build": "turbo build",
     "lint": "turbo lint",
