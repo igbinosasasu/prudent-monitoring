@@ -16,29 +16,44 @@ set in the dashboard.
 2. **Settings, Source**: leave **Root Directory** empty. The workspace installs
    from the repository root. Set the branch to `main`.
 3. **Settings, Build**: Custom Build Command
-   `pnpm --filter @prudent/api build`.
-   Without it, Railpack runs the root `build` script, which also builds the web
-   app.
+   `pnpm turbo build --filter=@prudent/api --filter=@prudent/db`.
+   Turbo builds `packages/domain` first because `db` depends on it. The API
+   runs compiled JavaScript, so these packages must be built, not only
+   installed. Without a custom command, Railpack runs the root `build` script,
+   which also builds the web app.
 4. **Settings, Build**: Watch Paths, so web-only changes do not redeploy the API:
    ```text
    /apps/api/**
+   /packages/domain/**
+   /packages/db/**
    /packages/config/**
    /package.json
    /pnpm-lock.yaml
+   /turbo.json
    ```
-5. **Settings, Deploy**: Custom Start Command `pnpm --filter @prudent/api start`.
-6. **Settings, Deploy**: Healthcheck Path `/api/health`.
-7. **Variables**:
+5. **Settings, Deploy**: Pre-deploy Command
+   `pnpm --filter @prudent/db db:migrate`.
+   It runs after the build and before the new API starts, using drizzle-orm's
+   own migrator, so drizzle-kit is not needed on the server. If a migration
+   fails, the deploy stops and the previous version keeps serving.
+6. **Settings, Deploy**: Custom Start Command `pnpm --filter @prudent/api start`.
+7. **Settings, Deploy**: Healthcheck Path `/api/health`.
+8. **Variables**:
 
-   | Name                    | Value                                                            |
-   | ----------------------- | ---------------------------------------------------------------- |
-   | `RAILPACK_NODE_VERSION` | `24`                                                             |
-   | `DATABASE_URL`          | `${{Postgres.DATABASE_URL}}`, once a PostgreSQL service is added |
+   | Name                    | Value                                                     |
+   | ----------------------- | --------------------------------------------------------- |
+   | `RAILPACK_NODE_VERSION` | `24`                                                      |
+   | `DATABASE_URL`          | `${{Postgres.DATABASE_URL}}`, from the PostgreSQL service |
 
-   Do not set `PORT`. Railway provides it and the API reads it.
+   Do not set `PORT`. Railway provides it and the API reads it. There is no
+   `.env` file on Railway; the migrate script reads these variables directly
+   and stops with the names of any that are missing.
 
-8. **Settings, Networking**: Generate Domain. This address is `API_URL` for
+9. **Settings, Networking**: Generate Domain. This address is `API_URL` for
    Vercel.
+
+Add a PostgreSQL service to the project before the first deploy, so the
+pre-deploy migration has a database to reach.
 
 Railpack takes the pnpm version from `packageManager` in the root
 `package.json`.
@@ -48,8 +63,10 @@ Railpack takes the pnpm version from `packageManager` in the root
 1. **Add New, Project**, and import this repository.
 2. **Root Directory**: `apps/web`. Keep "Include files outside the root
    directory in the Build Step" on, so the workspace packages resolve.
-3. Framework Preset **Next.js**. Leave the install and build commands at their
-   defaults.
+3. Framework Preset **Next.js**. Leave the install command at its default and
+   set the Build Command to `pnpm turbo build --filter=@prudent/web`. The web
+   app imports `@prudent/domain`, which ships compiled JavaScript, so Turbo
+   must build it before `next build` runs.
 4. **Settings, Git**: Production Branch `main`.
 5. **Settings, Environment Variables**, for Production and Preview:
    | Name      | Value                                                    |

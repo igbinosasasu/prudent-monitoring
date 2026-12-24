@@ -17,16 +17,14 @@ import { EmptyState } from "@prudent/ui/components/empty-state";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
 import { PageHeader } from "@prudent/ui/components/page-header";
+import { REPORT_STATUSES, type ReportStatus } from "@prudent/domain";
 import { SegmentedControl } from "@prudent/ui/components/segmented-control";
 import { Skeleton } from "@prudent/ui/components/skeleton";
 import { Stat, StatStrip } from "@prudent/ui/components/stat-strip";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import {
-  ReportStatusBadge,
-  type ReportStatus,
-} from "@/components/report-status-badge";
+import { ReportStatusBadge } from "@/components/report-status-badge";
 
 const sections = [
   { id: "colour", label: "Colour" },
@@ -303,15 +301,7 @@ export function DesignPreview() {
               <Badge variant="outline">Outline</Badge>
             </div>
             <div className="flex flex-wrap gap-2 border-t pt-4">
-              {(
-                [
-                  "draft",
-                  "in_review",
-                  "verified",
-                  "published",
-                  "superseded",
-                ] as const
-              ).map((status) => (
+              {REPORT_STATUSES.map((status) => (
                 <ReportStatusBadge key={status} status={status} />
               ))}
             </div>

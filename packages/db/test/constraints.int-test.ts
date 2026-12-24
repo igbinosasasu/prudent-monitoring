@@ -1,0 +1,342 @@
+import { eq, sql } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  auditEvents,
+  repayments,
+  reportVersions,
+  riskAlerts,
+  transactions,
+  user,
+} from "../src/schema/index.js";
+import {
+  inRolledBackTransaction,
+  openTestPool,
+  refusal,
+  testDatabaseUrl,
+} from "./database.js";
+import {
+  ANALYST_ID,
+  millionNaira,
+  publishedVersion,
+  recordRepayment,
+  seedAlpha,
+} from "./fixtures.js";
+
+const pool = openTestPool();
+afterAll(() => pool.end());
+
+const rolledBack = (
+  name: string,
+  body: Parameters<typeof inRolledBackTransaction>[1],
+) => it(name, () => inRolledBackTransaction(pool, body));
+
+describe("test database guard", () => {
+  it("refuses any database other than prudent_test", () => {
+    const original = process.env.TEST_DATABASE_URL;
+    process.env.TEST_DATABASE_URL =
+      "postgres://postgres:postgres@localhost:5433/prudent";
+    try {
+      expect(() => testDatabaseUrl()).toThrow(
+        'Refusing to run database tests against "prudent"',
+      );
+    } finally {
+      process.env.TEST_DATABASE_URL = original;
+    }
+  });
+});
+
+describe("repayments ledger", () => {
+  rolledBack(
+    "refuses to change, delete or truncate a repayment",
+    async (db) => {
+      const { investment } = await seedAlpha(db);
+      const repayment = await recordRepayment(
+        db,
+        investment.id,
+        millionNaira(20),
+      );
+
+      const update = await refusal(db, () =>
+        db
+          .update(repayments)
+          .set({ amountKobo: 1 })
+          .where(eq(repayments.id, repayment.id)),
+      );
+      expect(update.message).toBe(
+        "repayments is append-only: UPDATE is not allowed",
+      );
+
+      const remove = await refusal(db, () =>
+        db.delete(repayments).where(eq(repayments.id, repayment.id)),
+      );
+      expect(remove.message).toBe(
+        "repayments is append-only: DELETE is not allowed",
+      );
+
+      const truncate = await refusal(db, () =>
+        db.execute(sql`truncate repayments`),
+      );
+      expect(truncate.message).toBe(
+        "repayments is append-only: TRUNCATE is not allowed",
+      );
+    },
+  );
+
+  rolledBack("refuses to reverse the same repayment twice", async (db) => {
+    const { investment } = await seedAlpha(db);
+    const repayment = await recordRepayment(
+      db,
+      investment.id,
+      millionNaira(20),
+    );
+    await recordRepayment(db, investment.id, millionNaira(20), repayment.id);
+
+    const error = await refusal(db, () =>
+      recordRepayment(db, investment.id, millionNaira(20), repayment.id),
+    );
+    expect(error.constraint).toBe("repayments_reverses_id_unique");
+  });
+
+  rolledBack("refuses a reversal with a different amount", async (db) => {
+    const { investment } = await seedAlpha(db);
+    const repayment = await recordRepayment(
+      db,
+      investment.id,
+      millionNaira(20),
+    );
+
+    const error = await refusal(db, () =>
+      recordRepayment(db, investment.id, millionNaira(5), repayment.id),
+    );
+    expect(error.message).toBe(
+      "A reversal must have the same investment and amount as the repayment it reverses",
+    );
+  });
+
+  rolledBack("refuses to reverse a reversal", async (db) => {
+    const { investment } = await seedAlpha(db);
+    const repayment = await recordRepayment(
+      db,
+      investment.id,
+      millionNaira(20),
+    );
+    const reversal = await recordRepayment(
+      db,
+      investment.id,
+      millionNaira(20),
+      repayment.id,
+    );
+
+    const error = await refusal(db, () =>
+      recordRepayment(db, investment.id, millionNaira(20), reversal.id),
+    );
+    expect(error.message).toBe("A reversal cannot itself be reversed");
+  });
+});
+
+describe("audit events", () => {
+  rolledBack(
+    "refuses to change, delete or truncate an audit event",
+    async (db) => {
+      const [event] = await db
+        .insert(auditEvents)
+        .values({ action: "test.recorded", entityType: "test", entityId: "1" })
+        .returning();
+
+      const update = await refusal(db, () =>
+        db
+          .update(auditEvents)
+          .set({ action: "edited" })
+          .where(eq(auditEvents.id, event!.id)),
+      );
+      expect(update.message).toBe(
+        "audit_events is append-only: UPDATE is not allowed",
+      );
+
+      const remove = await refusal(db, () =>
+        db.delete(auditEvents).where(eq(auditEvents.id, event!.id)),
+      );
+      expect(remove.message).toBe(
+        "audit_events is append-only: DELETE is not allowed",
+      );
+
+      const truncate = await refusal(db, () =>
+        db.execute(sql`truncate audit_events`),
+      );
+      expect(truncate.message).toBe(
+        "audit_events is append-only: TRUNCATE is not allowed",
+      );
+    },
+  );
+});
+
+describe("report versions", () => {
+  rolledBack("refuses a verifier who is the author", async (db) => {
+    const { report } = await seedAlpha(db);
+
+    const error = await refusal(db, () =>
+      db
+        .insert(reportVersions)
+        .values({ ...publishedVersion(report.id, 1), verifierId: ANALYST_ID }),
+    );
+    expect(error.constraint).toBe("report_versions_verifier_not_author");
+  });
+
+  rolledBack("refuses a second published version of one report", async (db) => {
+    const { report } = await seedAlpha(db);
+    await db.insert(reportVersions).values(publishedVersion(report.id, 1));
+
+    const error = await refusal(db, () =>
+      db.insert(reportVersions).values(publishedVersion(report.id, 2)),
+    );
+    expect(error.constraint).toBe("report_versions_one_published");
+  });
+
+  rolledBack(
+    "accepts an amendment once the old version is superseded",
+    async (db) => {
+      const { report } = await seedAlpha(db);
+      await db
+        .insert(reportVersions)
+        .values({ ...publishedVersion(report.id, 1), status: "superseded" });
+      await db.insert(reportVersions).values(publishedVersion(report.id, 2));
+
+      const published = await db
+        .select()
+        .from(reportVersions)
+        .where(eq(reportVersions.status, "published"));
+      expect(published.map((row) => row.version)).toEqual([2]);
+    },
+  );
+
+  rolledBack("refuses an amendment without a reason", async (db) => {
+    const { report } = await seedAlpha(db);
+
+    const error = await refusal(db, () =>
+      db
+        .insert(reportVersions)
+        .values({ ...publishedVersion(report.id, 2), amendmentReason: " " }),
+    );
+    expect(error.constraint).toBe("report_versions_amendment_reason");
+  });
+
+  rolledBack("refuses more sold than procured", async (db) => {
+    const { report } = await seedAlpha(db);
+
+    const error = await refusal(db, () =>
+      db
+        .insert(reportVersions)
+        .values({ ...publishedVersion(report.id, 1), soldVolumeKg: 80_001 }),
+    );
+    expect(error.constraint).toBe("report_versions_sold_within_procured");
+  });
+
+  rolledBack("refuses a published version with no verifier", async (db) => {
+    const { report } = await seedAlpha(db);
+
+    const error = await refusal(db, () =>
+      db.insert(reportVersions).values({
+        ...publishedVersion(report.id, 1),
+        verifierId: null,
+        verifiedAt: null,
+      }),
+    );
+    expect(error.constraint).toBe("report_versions_status_fields");
+  });
+});
+
+describe("risk alerts", () => {
+  rolledBack("refuses a second open alert of the same kind", async (db) => {
+    const { transaction } = await seedAlpha(db);
+    const shortfall = {
+      transactionId: transaction.id,
+      kind: "procurement_shortfall" as const,
+      severity: "warning" as const,
+      details: "Procured 80 of 100 tonnes",
+    };
+    await db.insert(riskAlerts).values(shortfall);
+
+    const error = await refusal(db, () =>
+      db.insert(riskAlerts).values(shortfall),
+    );
+    expect(error.constraint).toBe("risk_alerts_one_open_per_kind");
+  });
+
+  rolledBack(
+    "accepts a new open alert once the old one is resolved",
+    async (db) => {
+      const { transaction } = await seedAlpha(db);
+      const shortfall = {
+        transactionId: transaction.id,
+        kind: "procurement_shortfall" as const,
+        severity: "warning" as const,
+        details: "Procured 80 of 100 tonnes",
+      };
+      await db
+        .insert(riskAlerts)
+        .values({ ...shortfall, status: "resolved", resolvedAt: new Date() });
+      await db.insert(riskAlerts).values(shortfall);
+    },
+  );
+});
+
+describe("organisations and roles", () => {
+  rolledBack("refuses an investor without an organisation", async (db) => {
+    const error = await refusal(db, () =>
+      db
+        .insert(user)
+        .values({ id: "x", name: "X", email: "x@test", role: "investor" }),
+    );
+    expect(error.constraint).toBe("user_organisation_matches_role");
+  });
+
+  rolledBack("refuses Prudent staff with an organisation", async (db) => {
+    const { investor } = await seedAlpha(db);
+
+    const error = await refusal(db, () =>
+      db.insert(user).values({
+        id: "x",
+        name: "X",
+        email: "x@test",
+        role: "prudent_analyst",
+        organisationId: investor.id,
+        organisationKind: "investor",
+      }),
+    );
+    expect(error.constraint).toBe("user_organisation_matches_role");
+  });
+
+  rolledBack(
+    "refuses an investee user pointing at an investor organisation",
+    async (db) => {
+      const { investor } = await seedAlpha(db);
+
+      const error = await refusal(db, () =>
+        db.insert(user).values({
+          id: "x",
+          name: "X",
+          email: "x@test",
+          role: "investee",
+          organisationId: investor.id,
+          organisationKind: "investee",
+        }),
+      );
+      expect(error.constraint).toBe("user_organisation_fk");
+    },
+  );
+
+  rolledBack(
+    "refuses a transaction whose investee is an investor",
+    async (db) => {
+      const { investor, transaction } = await seedAlpha(db);
+
+      const error = await refusal(db, () =>
+        db
+          .update(transactions)
+          .set({ investeeId: investor.id })
+          .where(eq(transactions.id, transaction.id)),
+      );
+      expect(error.constraint).toBe("transactions_investee_fk");
+    },
+  );
+});

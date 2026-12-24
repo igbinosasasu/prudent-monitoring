@@ -1,0 +1,26 @@
+{
+  "name": "@prudent/domain",
+  "version": "0.0.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@prudent/config": "workspace:*",
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "^9.39.5",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

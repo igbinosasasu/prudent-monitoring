@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@prudent/api-client": "workspace:*",
+    "@prudent/domain": "workspace:*",
     "@prudent/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "next": "16.5.3",

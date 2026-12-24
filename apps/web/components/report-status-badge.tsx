@@ -1,7 +1,5 @@
+import type { ReportStatus } from "@prudent/domain";
 import { Badge, type BadgeVariant } from "@prudent/ui/components/badge";
-
-export type ReportStatus =
-  "draft" | "in_review" | "verified" | "published" | "superseded";
 
 const presentation: Record<
   ReportStatus,
