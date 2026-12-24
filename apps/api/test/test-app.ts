@@ -23,6 +23,8 @@ export function testConfig(): AppConfig {
     port: 0,
     clientIpHeader: "x-forwarded-for",
     storage: { driver: "local", directory: TEST_STORAGE_DIR },
+    // Tests run the risk check themselves, when they choose.
+    riskCheckIntervalMs: null,
   };
 }
 

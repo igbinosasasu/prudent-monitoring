@@ -11,7 +11,9 @@
     "lint": "eslint src test",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:int": "vitest run --config vitest.int.config.mts"
+    "test:int": "vitest run --config vitest.int.config.mts",
+    "demo:seed": "node dist/demo/seed.js",
+    "demo:reset": "node dist/demo/reset.js"
   },
   "dependencies": {
     "@nestia/core": "11.3.4",

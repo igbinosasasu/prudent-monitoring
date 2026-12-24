@@ -3,7 +3,6 @@
 import { Badge, type BadgeVariant } from "@prudent/ui/components/badge";
 import { Button } from "@prudent/ui/components/button";
 import { Card } from "@prudent/ui/components/card";
-import { DataTable } from "@prudent/ui/components/data-table";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { KeyValueList } from "@prudent/ui/components/key-value-list";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
@@ -20,6 +19,7 @@ import { useSearchParams } from "next/navigation";
 import { CoverMeter } from "@prudent/ui/components/cover-meter";
 import { isNotFound } from "@/features/api-errors/api-problem";
 import { MonitoringTab } from "@/features/reports/monitoring-tab";
+import { MoneyTab } from "@/features/repayments/money-tab";
 import { AlertList } from "@/features/risks/alert-list";
 import { coverReading } from "@/features/risks/cover-reading";
 import { NotFound } from "@/features/not-found/not-found";
@@ -81,7 +81,10 @@ export function TransactionDetail({
         <NotFound
           title="Transaction not found"
           description="It does not exist, or it is not one you can see."
-          back={{ href: `/${portal}`, label: "Back to transactions" }}
+          back={{
+            href: transactionsHref(portal),
+            label: "Back to transactions",
+          }}
         />
       );
     }
@@ -110,7 +113,7 @@ export function TransactionDetail({
     <div className="flex flex-col gap-10">
       <header className="flex flex-col gap-2">
         <Link
-          href={`/${portal}`}
+          href={transactionsHref(portal)}
           className="w-fit text-label text-muted-foreground hover:text-foreground"
         >
           Transactions
@@ -286,70 +289,9 @@ function OverviewTab({ detail }: { detail: Detail }) {
   );
 }
 
-function MoneyTab({ detail, portal }: { detail: Detail; portal: Portal }) {
-  return (
-    <div className="flex flex-col gap-4">
-      {portal === "investor" && (
-        <p className="text-body text-muted-foreground">
-          Only your own investment is shown. Other investors in this transaction
-          are not.
-        </p>
-      )}
-      <DataTable
-        caption="Investments"
-        rows={detail.investments}
-        getRowKey={(row) => row.id}
-        columns={[
-          {
-            key: "investor",
-            header: "Investor",
-            onPhone: "title",
-            cell: (row) => (
-              <span className="flex flex-col">
-                <span>{row.investor.name}</span>
-                <span className="text-caption text-muted-foreground">
-                  Contract {formatDate(row.contractStartsOn)} to{" "}
-                  {formatDate(row.contractEndsOn)}
-                  {row.closed && ", closed"}
-                </span>
-              </span>
-            ),
-          },
-          {
-            key: "principal",
-            header: "Principal",
-            align: "end",
-            onPhone: "detail",
-            cell: (row) => (
-              <MoneyFigure kobo={row.principalKobo} style="detail" />
-            ),
-          },
-          {
-            key: "repaid",
-            header: "Repaid",
-            align: "end",
-            onPhone: "detail",
-            cell: (row) => <MoneyFigure kobo={row.repaidKobo} style="detail" />,
-          },
-          {
-            key: "due",
-            header: "Due",
-            onPhone: "detail",
-            cell: (row) => formatDate(row.principalDueOn),
-          },
-          {
-            key: "outstanding",
-            header: "Outstanding",
-            align: "end",
-            onPhone: "figure",
-            cell: (row) => (
-              <MoneyFigure kobo={row.outstandingPrincipalKobo} style="detail" />
-            ),
-          },
-        ]}
-      />
-    </div>
-  );
+// Prudent's home is a dashboard; its full list lives under /transactions.
+function transactionsHref(portal: Portal): string {
+  return portal === "prudent" ? "/prudent/transactions" : `/${portal}`;
 }
 
 function priceOrDash(kobo: number | null) {

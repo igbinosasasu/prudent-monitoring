@@ -1,0 +1,459 @@
+"use client";
+
+import { lagosToday, nairaToKobo } from "@prudent/domain";
+import { Badge } from "@prudent/ui/components/badge";
+import { Button } from "@prudent/ui/components/button";
+import { Card } from "@prudent/ui/components/card";
+import { DataTable } from "@prudent/ui/components/data-table";
+import { KeyValueList } from "@prudent/ui/components/key-value-list";
+import { MoneyFigure } from "@prudent/ui/components/money-figure";
+import { SidePanel } from "@prudent/ui/components/side-panel";
+import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
+import { formatDate } from "@prudent/ui/lib/format";
+import { formatNaira } from "@prudent/ui/lib/money";
+import { Plus } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { apiProblem } from "@/features/api-errors/api-problem";
+import { useFocusFirstError } from "@/features/forms/use-focus-first-error";
+import type { Portal } from "@/features/session/portals";
+import type { TransactionDetail } from "@/features/transactions/transactions-queries";
+import {
+  useCloseInvestment,
+  useRecordRepayment,
+  useReverseRepayment,
+} from "./repayments-queries";
+
+type Investment = TransactionDetail["investments"][number];
+type Repayment = Investment["repayments"][number];
+
+/** Each investment with the repayments and reversals behind its figures. */
+export function MoneyTab({
+  detail,
+  portal,
+}: {
+  detail: TransactionDetail;
+  portal: Portal;
+}) {
+  return (
+    <div className="flex flex-col gap-6">
+      {portal === "investor" && (
+        <p className="text-body text-muted-foreground">
+          Only your own investment is shown. Other investors in this transaction
+          are not.
+        </p>
+      )}
+      {detail.investments.map((investment) => (
+        <InvestmentCard
+          key={investment.id}
+          investment={investment}
+          portal={portal}
+        />
+      ))}
+    </div>
+  );
+}
+
+function InvestmentCard({
+  investment,
+  portal,
+}: {
+  investment: Investment;
+  portal: Portal;
+}) {
+  const [recording, setRecording] = useState(false);
+  const [reversing, setReversing] = useState<Repayment | null>(null);
+  const canChange = portal === "prudent" && !investment.closed;
+  const reversedReference = (id: string) =>
+    investment.repayments.find((repayment) => repayment.id === id)?.reference;
+
+  return (
+    <Card>
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-section-title">{investment.investor.name}</h2>
+              {investment.closed && <Badge variant="outline">Closed</Badge>}
+            </div>
+            <p className="text-caption text-muted-foreground">
+              Contract {formatDate(investment.contractStartsOn)} to{" "}
+              {formatDate(investment.contractEndsOn)}
+            </p>
+          </div>
+          {canChange && investment.outstandingPrincipalKobo > 0 && (
+            <Button variant="secondary" onClick={() => setRecording(true)}>
+              <Plus aria-hidden className="size-4" />
+              Record repayment
+            </Button>
+          )}
+        </div>
+        <KeyValueList
+          rows={[
+            {
+              label: "Principal",
+              value: (
+                <MoneyFigure kobo={investment.principalKobo} style="detail" />
+              ),
+            },
+            {
+              label: "Repaid",
+              value: (
+                <MoneyFigure kobo={investment.repaidKobo} style="detail" />
+              ),
+            },
+            {
+              label: "Outstanding",
+              value: (
+                <MoneyFigure
+                  kobo={investment.outstandingPrincipalKobo}
+                  style="detail"
+                />
+              ),
+            },
+            {
+              label: "Principal due",
+              value: formatDate(investment.principalDueOn),
+            },
+          ]}
+        />
+        {investment.repayments.length === 0 ? (
+          <p className="text-body text-muted-foreground">
+            No repayments recorded yet.
+          </p>
+        ) : (
+          <DataTable
+            caption={`Repayments from ${investment.investor.name}`}
+            rows={investment.repayments}
+            getRowKey={(row) => row.id}
+            columns={[
+              {
+                key: "entry",
+                header: "Entry",
+                onPhone: "title",
+                cell: (row) => (
+                  <span className="flex flex-col">
+                    <span>{row.reverses ? "Reversal" : "Repayment"}</span>
+                    <span className="text-caption text-muted-foreground">
+                      {row.reverses
+                        ? `Undoes ${reversedReference(row.reverses.id) ?? "a repayment"}: ${row.reverses.reason}`
+                        : row.reference}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "received",
+                header: "Date",
+                onPhone: "detail",
+                cell: (row) => formatDate(row.receivedOn),
+              },
+              {
+                key: "state",
+                header: "",
+                onPhone: "detail",
+                cell: (row) =>
+                  row.reversedBy ? (
+                    <Badge variant="outline">Reversed</Badge>
+                  ) : canChange && !row.reverses ? (
+                    <Button
+                      variant="destructive"
+                      onClick={() => setReversing(row)}
+                    >
+                      Reverse
+                    </Button>
+                  ) : null,
+              },
+              {
+                key: "amount",
+                header: "Amount",
+                align: "end",
+                onPhone: "figure",
+                cell: (row) => (
+                  <MoneyFigure
+                    kobo={row.reverses ? -row.amountKobo : row.amountKobo}
+                    style="detail"
+                  />
+                ),
+              },
+            ]}
+          />
+        )}
+        {portal === "prudent" && !investment.closed && (
+          <CloseInvestment investment={investment} />
+        )}
+      </div>
+      {canChange && (
+        <RecordRepaymentPanel
+          investment={investment}
+          open={recording}
+          onOpenChange={setRecording}
+        />
+      )}
+      {reversing && (
+        <ReverseRepaymentPanel
+          repayment={reversing}
+          onClose={() => setReversing(null)}
+        />
+      )}
+    </Card>
+  );
+}
+
+function CloseInvestment({ investment }: { investment: Investment }) {
+  const close = useCloseInvestment(investment.id);
+  const [problem, setProblem] = useState<string | null>(null);
+  const owed = investment.outstandingPrincipalKobo > 0;
+
+  async function handleClose() {
+    setProblem(null);
+    try {
+      await close.mutateAsync(undefined);
+    } catch (error) {
+      setProblem(apiProblem(error).message);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t pt-4">
+      <p className="text-caption text-muted-foreground">
+        {owed
+          ? "The investment can be closed once nothing is outstanding."
+          : "Nothing is outstanding. Closing records that this investment is finished; it cannot be reopened."}
+      </p>
+      <Button
+        variant="secondary"
+        className="w-fit"
+        disabled={owed || close.isPending}
+        onClick={() => void handleClose()}
+      >
+        Close investment
+      </Button>
+      {problem && (
+        <p role="alert" className="text-caption text-destructive">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function RecordRepaymentPanel({
+  investment,
+  open,
+  onOpenChange,
+}: {
+  investment: Investment;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const record = useRecordRepayment(investment.id);
+  const today = lagosToday(new Date());
+  const [amount, setAmount] = useState("");
+  const [receivedOn, setReceivedOn] = useState(today);
+  const [reference, setReference] = useState("");
+  const [formRef, form] = useFormState();
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const found: Record<string, string> = {};
+    const parsed = nairaToKobo(amount);
+    if (!parsed.ok) found.amountKobo = parsed.problem;
+    else if (parsed.value === 0)
+      found.amountKobo = "Enter an amount above zero.";
+    if (receivedOn === "") found.receivedOn = "Choose the date received.";
+    if (reference.trim() === "")
+      found.reference = "Enter the transfer reference.";
+    if (!form.check(found) || !parsed.ok) return;
+    await form.send(async () => {
+      await record.mutateAsync({
+        amountKobo: parsed.value,
+        receivedOn,
+        reference: reference.trim(),
+      });
+      setAmount("");
+      setReference("");
+      onOpenChange(false);
+    });
+  }
+
+  return (
+    <FormPanel
+      id="repayment-form"
+      title={`Record a repayment from ${investment.investor.name}`}
+      description="Checked against what is still outstanding. A mistake is reversed later, never edited."
+      submitLabel="Record repayment"
+      pending={record.isPending}
+      open={open}
+      onOpenChange={onOpenChange}
+      onSubmit={handleSubmit}
+      form={form}
+      formRef={formRef}
+    >
+      <TextField
+        label="Amount, naira"
+        inputMode="decimal"
+        value={amount}
+        error={form.errors.amountKobo}
+        help={`Outstanding: ${formatNaira(investment.outstandingPrincipalKobo, "detail")}`}
+        onChange={(event) => setAmount(event.target.value)}
+      />
+      <TextField
+        label="Date received"
+        type="date"
+        max={today}
+        value={receivedOn}
+        error={form.errors.receivedOn}
+        onChange={(event) => setReceivedOn(event.target.value)}
+      />
+      <TextField
+        label="Reference"
+        maxLength={200}
+        value={reference}
+        error={form.errors.reference}
+        help="The bank or transfer reference, so the money can be traced."
+        onChange={(event) => setReference(event.target.value)}
+      />
+    </FormPanel>
+  );
+}
+
+function ReverseRepaymentPanel({
+  repayment,
+  onClose,
+}: {
+  repayment: Repayment;
+  onClose: () => void;
+}) {
+  const reverse = useReverseRepayment(repayment.id);
+  const [reason, setReason] = useState("");
+  const [formRef, form] = useFormState();
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const found: Record<string, string> =
+      reason.trim() === "" ? { reason: "Say why it is being reversed." } : {};
+    if (!form.check(found)) return;
+    await form.send(async () => {
+      await reverse.mutateAsync(reason.trim());
+      onClose();
+    });
+  }
+
+  return (
+    <FormPanel
+      id="reversal-form"
+      title={`Reverse ${repayment.reference}`}
+      description={`Adds a reversal of ${formatNaira(repayment.amountKobo, "detail")}, received ${formatDate(repayment.receivedOn)}. The original stays on record.`}
+      submitLabel="Reverse repayment"
+      pending={reverse.isPending}
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      onSubmit={handleSubmit}
+      form={form}
+      formRef={formRef}
+    >
+      <TextAreaField
+        label="Reason"
+        rows={4}
+        maxLength={2000}
+        value={reason}
+        error={form.errors.reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+    </FormPanel>
+  );
+}
+
+/** Field errors, the general message and focus on the first error. */
+function useFormState() {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const ref = useFocusFirstError<HTMLFormElement>(
+    Object.keys(errors).length,
+    attempt,
+  );
+  const helpers = {
+    errors,
+    message,
+    check(found: Record<string, string>): boolean {
+      setAttempt((count) => count + 1);
+      setErrors(found);
+      setMessage(null);
+      return Object.keys(found).length === 0;
+    },
+    async send(action: () => Promise<void>): Promise<void> {
+      try {
+        await action();
+      } catch (error) {
+        const problem = apiProblem(error);
+        setErrors(problem.fields);
+        setMessage(problem.message);
+      }
+    },
+  };
+  // Apart, because a ref may not be read while rendering and the rest is.
+  return [ref, helpers] as const;
+}
+
+function FormPanel({
+  id,
+  title,
+  description,
+  submitLabel,
+  pending,
+  open,
+  onOpenChange,
+  onSubmit,
+  form,
+  formRef,
+  children,
+}: {
+  id: string;
+  title: string;
+  description: string;
+  submitLabel: string;
+  pending: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  form: ReturnType<typeof useFormState>[1];
+  formRef: ReturnType<typeof useFormState>[0];
+  children: ReactNode;
+}) {
+  return (
+    <SidePanel
+      open={open}
+      onOpenChange={onOpenChange}
+      title={title}
+      description={description}
+      footer={
+        <>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button type="submit" form={id} disabled={pending}>
+            {pending ? "Saving" : submitLabel}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id={id}
+        ref={formRef}
+        noValidate
+        onSubmit={onSubmit}
+        className="flex flex-col gap-5 pb-4"
+      >
+        {form.message && (
+          <p role="alert" className="text-body text-destructive">
+            {form.message}
+          </p>
+        )}
+        {children}
+      </form>
+    </SidePanel>
+  );
+}

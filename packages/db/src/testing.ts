@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { DatabaseError, Pool, type PoolClient } from "pg";
 import { readEnv } from "./env.js";
-import { runMigrations } from "./migrations.js";
 import * as schema from "./schema/index.js";
+import { rebuildDatabase } from "./setup.js";
 
 export { seed } from "./seed.js";
 
@@ -27,17 +27,8 @@ export function testDatabaseUrl(): string {
 
 // Starting from an empty schema each run proves the migrations build the
 // whole database, not just the latest step.
-export async function rebuildTestDatabase(): Promise<void> {
-  const url = testDatabaseUrl();
-  const pool = new Pool({ connectionString: url });
-  try {
-    await pool.query(
-      "drop schema if exists drizzle cascade; drop schema if exists public cascade; create schema public;",
-    );
-  } finally {
-    await pool.end();
-  }
-  await runMigrations(url);
+export function rebuildTestDatabase(): Promise<void> {
+  return rebuildDatabase(testDatabaseUrl());
 }
 
 export function openTestPool(): Pool {

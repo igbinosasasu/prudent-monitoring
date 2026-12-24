@@ -65,10 +65,8 @@ export class ReportsService {
     if (!(await this.transactions.find(db, scope, transactionId))) {
       throw new NotFoundException(TRANSACTION_NOT_FOUND);
     }
-    const [reports, assessment] = await Promise.all([
-      this.reports.forTransaction(db, scope, transactionId),
-      this.risks.assess(db, transactionId),
-    ]);
+    const reports = await this.reports.forTransaction(db, scope, transactionId);
+    const assessment = await this.risks.assess(db, transactionId);
     const versions = await this.reports.versions(
       db,
       scope,
@@ -353,22 +351,20 @@ export class ReportsService {
     if (!unfinished)
       throw new Error("A verified version is required to preview");
     const completions = await this.reports.completions(db, [unfinished.id]);
-    const [before, after] = await Promise.all([
-      this.risks.assess(db, report.transaction.id),
-      this.risks.assess(db, report.transaction.id, {
-        versionId: unfinished.id,
-        reportId,
-        version: unfinished.version,
-        visitedOn: report.visitedOn,
-        publishedAt: new Date(),
-        procuredVolumeKg: unfinished.procuredVolumeKg,
-        soldVolumeKg: unfinished.soldVolumeKg,
-        completions: completions.map(({ milestoneId, completedOn }) => ({
-          milestoneId,
-          completedOn,
-        })),
-      }),
-    ]);
+    const before = await this.risks.assess(db, report.transaction.id);
+    const after = await this.risks.assess(db, report.transaction.id, {
+      versionId: unfinished.id,
+      reportId,
+      version: unfinished.version,
+      visitedOn: report.visitedOn,
+      publishedAt: new Date(),
+      procuredVolumeKg: unfinished.procuredVolumeKg,
+      soldVolumeKg: unfinished.soldVolumeKg,
+      completions: completions.map(({ milestoneId, completedOn }) => ({
+        milestoneId,
+        completedOn,
+      })),
+    });
     return { before: before.picture, after: after.picture };
   }
 
@@ -483,12 +479,14 @@ export class ReportsService {
     if (!report) throw new NotFoundException(REPORT_NOT_FOUND);
     const versions = await this.reports.versions(executor, scope, [reportId]);
     const ids = versions.map((version) => version.id);
-    const [completions, files, milestones, assessment] = await Promise.all([
-      this.reports.completions(executor, ids),
-      this.reports.evidence(executor, ids),
-      this.reports.transactionMilestones(executor, report.transaction.id),
-      this.risks.assess(executor, report.transaction.id),
-    ]);
+    // One after another: this also runs inside workflow transactions.
+    const completions = await this.reports.completions(executor, ids);
+    const files = await this.reports.evidence(executor, ids);
+    const milestones = await this.reports.transactionMilestones(
+      executor,
+      report.transaction.id,
+    );
+    const assessment = await this.risks.assess(executor, report.transaction.id);
     return {
       id: report.id,
       title: report.title,

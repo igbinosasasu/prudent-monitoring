@@ -68,3 +68,4 @@ export {
   type UnfinishedVersion,
   type WorkflowActor,
 } from "./report-workflow.js";
+export { recommendationState, repaymentProblems } from "./repayment-rules.js";

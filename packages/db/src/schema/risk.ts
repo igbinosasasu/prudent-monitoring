@@ -82,8 +82,17 @@ export const recommendations = pgTable(
     createdBy: text()
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
+    completedAt: timestamp({ withTimezone: true }),
+    completedBy: text().references(() => user.id, { onDelete: "restrict" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("recommendations_alert_id_idx").on(t.alertId)],
+  (t) => [
+    index("recommendations_alert_id_idx").on(t.alertId),
+    check(
+      "recommendations_completion_matches_status",
+      sql`(${t.status} = 'completed') = (${t.completedAt} is not null and ${t.completedBy} is not null)
+        and (${t.completedAt} is null) = (${t.completedBy} is null)`,
+    ),
+  ],
 );

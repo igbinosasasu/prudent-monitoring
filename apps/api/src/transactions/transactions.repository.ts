@@ -56,9 +56,14 @@ export interface InvestmentRecord {
 export interface InvestmentLedger {
   investments: InvestmentRecord[];
   repayments: {
+    id: string;
     investmentId: string;
     amountKobo: number;
+    receivedOn: string;
+    reference: string;
     reversesId: string | null;
+    reason: string | null;
+    recordedAt: Date;
   }[];
 }
 
@@ -112,9 +117,14 @@ export class TransactionsRepository {
     if (visible.length === 0) return { investments: [], repayments: [] };
     const paid = await executor
       .select({
+        id: repayments.id,
         investmentId: repayments.investmentId,
         amountKobo: repayments.amountKobo,
+        receivedOn: repayments.receivedOn,
+        reference: repayments.reference,
         reversesId: repayments.reversesId,
+        reason: repayments.reason,
+        recordedAt: repayments.createdAt,
       })
       .from(repayments)
       .where(
@@ -122,7 +132,8 @@ export class TransactionsRepository {
           repayments.investmentId,
           visible.map((investment) => investment.id),
         ),
-      );
+      )
+      .orderBy(asc(repayments.receivedOn), asc(repayments.createdAt));
     return { investments: visible, repayments: paid };
   }
 

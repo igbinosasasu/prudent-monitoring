@@ -1,27 +1,16 @@
-import { Button } from "@prudent/ui/components/button";
 import { PageHeader } from "@prudent/ui/components/page-header";
-import { Plus } from "lucide-react";
-import Link from "next/link";
-import { AwaitingVerification } from "@/features/reports/awaiting-verification";
-import { TransactionList } from "@/features/transactions/transaction-list";
+import { PrudentHome } from "@/features/portfolio/portfolio-homes";
 
-export const metadata = { title: "Transactions | Prudent Monitoring" };
+export const metadata = { title: "Overview | Prudent Monitoring" };
 
 export default function PrudentHomePage() {
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-10">
       <PageHeader
-        title="Transactions"
-        description="Every transaction Prudent monitors, with what is still owed across all investors."
-        action={
-          <Button render={<Link href="/prudent/transactions/new" />}>
-            <Plus aria-hidden className="size-4" />
-            New transaction
-          </Button>
-        }
+        title="Overview"
+        description="What needs Prudent today: reports to verify, open alerts and the money still owed."
       />
-      <AwaitingVerification />
-      <TransactionList portal="prudent" />
+      <PrudentHome />
     </div>
   );
 }

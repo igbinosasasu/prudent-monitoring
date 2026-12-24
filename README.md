@@ -45,7 +45,29 @@ The API refuses to start, and names what is missing, unless `DATABASE_URL`,
 `pnpm db:seed` creates the organisations, commodities and these people, all
 with the password in `SEED_PASSWORD` (12 or more characters, never printed).
 It skips anyone who exists, so running it twice is safe. It creates no
-transactions, so the lists start empty.
+transactions.
+
+`pnpm demo:seed` then adds the brief's three transactions on an empty
+database, through the API's own services, each step taken by the person who
+would take it, so every figure, alert and audit event is produced by the real
+rules. Dates sit around the day it runs. To start again from nothing:
+
+```bash
+ALLOW_DEMO_RESET=true pnpm demo:reset
+```
+
+That drops every table in `DATABASE_URL`, migrates, seeds the people and runs
+the demo. It refuses to run without `ALLOW_DEMO_RESET=true`.
+
+| Transaction | Investor   | State after the demo                                                                    |
+| ----------- | ---------- | --------------------------------------------------------------------------------------- |
+| Alpha       | Investor A | ₦100m, ₦20m repaid; 80 of 100 t; published; 20% shortfall alert with one recommendation |
+| Horizon     | Investor A | ₦50m, nothing repaid; 76 of 80 t; report in review, written by the analyst              |
+| Meridian    | Investor B | ₦60m, ₦10m repaid; 58 of 60 t; published; healthy                                       |
+
+Investor A's outstanding exposure reads ₦130m and Investor B's ₦50m. Horizon's
+report waits for a verifier: sign in as `verifier@prudent.example` to verify
+and publish it. Evidence files are tiny PDFs that say inside they are fictional.
 
 | Email                             | Role             | Organisation      |
 | --------------------------------- | ---------------- | ----------------- |
@@ -67,25 +89,34 @@ has invested in, including closed investments, with its own outstanding
 principal only. A record outside someone's view answers 404, exactly as if it
 did not exist. Requests that change data are accepted only from `WEB_ORIGIN`.
 
+Only Prudent records repayments, reversals, closings and recommendations. An
+investor sees only its own repayments; the investee sees every repayment on its
+transactions. Both read every recommendation on the alerts they can see. Risks
+are re-checked when the API starts and every hour, so an overdue milestone
+raises its alert without anyone acting; a Postgres advisory lock lets only one
+API instance run the check at a time.
+
 PostgreSQL listens on host port 5433, not 5432, so a `DATABASE_URL` on this
 machine cannot reach another project's database by accident. The container
 creates both `prudent` and `prudent_test`.
 
 ## Commands
 
-| Command             | What it does                                       |
-| ------------------- | -------------------------------------------------- |
-| `pnpm dev`          | API and web in watch mode                          |
-| `pnpm build`        | Builds every package                               |
-| `pnpm lint`         | ESLint. Any error fails                            |
-| `pnpm typecheck`    | TypeScript across every package                    |
-| `pnpm test`         | Unit tests (Vitest)                                |
-| `pnpm test:int`     | Database, then API, integration tests              |
-| `pnpm db:seed`      | Creates the demo organisations and people          |
-| `pnpm format`       | Formats with Prettier. CI runs `pnpm format:check` |
-| `pnpm generate:api` | Regenerates the client after a controller changes  |
-| `pnpm db:generate`  | Writes a migration after a schema change           |
-| `pnpm db:migrate`   | Applies pending migrations to `DATABASE_URL`       |
+| Command             | What it does                                                         |
+| ------------------- | -------------------------------------------------------------------- |
+| `pnpm dev`          | API and web in watch mode                                            |
+| `pnpm build`        | Builds every package                                                 |
+| `pnpm lint`         | ESLint. Any error fails                                              |
+| `pnpm typecheck`    | TypeScript across every package                                      |
+| `pnpm test`         | Unit tests (Vitest)                                                  |
+| `pnpm test:int`     | Database, then API, integration tests                                |
+| `pnpm db:seed`      | Creates the demo organisations and people                            |
+| `pnpm demo:seed`    | Adds the three demo transactions to an empty database                |
+| `pnpm demo:reset`   | Rebuilds the database with demo data (needs `ALLOW_DEMO_RESET=true`) |
+| `pnpm format`       | Formats with Prettier. CI runs `pnpm format:check`                   |
+| `pnpm generate:api` | Regenerates the client after a controller changes                    |
+| `pnpm db:generate`  | Writes a migration after a schema change                             |
+| `pnpm db:migrate`   | Applies pending migrations to `DATABASE_URL`                         |
 
 The generated client is committed. CI regenerates it and fails if anything
 differs, so a controller change and its client always land together.

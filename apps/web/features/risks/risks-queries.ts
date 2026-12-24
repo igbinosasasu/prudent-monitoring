@@ -1,7 +1,17 @@
 import { api, connection } from "@prudent/api-client";
-import { useQuery } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
-export type Alert = Awaited<ReturnType<typeof api.transactions.alerts>>[number];
+export type Alert = Awaited<ReturnType<typeof api.alerts.alerts>>[number];
+export type Recommendation = Alert["recommendations"][number];
+export type RecommendationInput =
+  api.alerts.recommendations.addRecommendation.Body;
+
+const ALERTS_KEY = api.alerts.alerts.path();
 
 export function useAlerts(transactionId: string) {
   return useQuery({
@@ -9,5 +19,43 @@ export function useAlerts(transactionId: string) {
     // transaction refreshes its alerts too.
     queryKey: [api.transactions.list.path(), transactionId, "alerts"],
     queryFn: () => api.transactions.alerts(connection, transactionId),
+  });
+}
+
+const visibleAlertsQueryOptions = queryOptions({
+  queryKey: [ALERTS_KEY],
+  queryFn: () => api.alerts.alerts(connection),
+});
+
+/** Every alert the signed-in person may see, open first. */
+export function useVisibleAlerts() {
+  return useQuery(visibleAlertsQueryOptions);
+}
+
+// A recommendation shows on the alerts page, the transaction's risks tab and
+// the home page, so every cached view is refreshed.
+function useRefreshAll() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries();
+}
+
+export function useAddRecommendation(alertId: string) {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (input: RecommendationInput) =>
+      api.alerts.recommendations.addRecommendation(connection, alertId, input),
+    onSuccess: refreshAll,
+  });
+}
+
+export function useCompleteRecommendation() {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (recommendationId: string) =>
+      api.recommendations.complete.completeRecommendation(
+        connection,
+        recommendationId,
+      ),
+    onSuccess: refreshAll,
   });
 }

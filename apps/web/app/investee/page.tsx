@@ -1,16 +1,16 @@
 import { PageHeader } from "@prudent/ui/components/page-header";
-import { TransactionList } from "@/features/transactions/transaction-list";
+import { InvesteeHome } from "@/features/portfolio/portfolio-homes";
 
-export const metadata = { title: "Transactions | Prudent Monitoring" };
+export const metadata = { title: "Overview | Prudent Monitoring" };
 
 export default function InvesteeHomePage() {
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-10">
       <PageHeader
-        title="Transactions"
-        description="Your business's transactions, with the principal still owed to your investors."
+        title="Overview"
+        description="What you owe and when, your next milestone and what Prudent has asked of you."
       />
-      <TransactionList portal="investee" />
+      <InvesteeHome />
     </div>
   );
 }

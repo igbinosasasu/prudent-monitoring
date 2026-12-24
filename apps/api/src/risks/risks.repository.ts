@@ -7,12 +7,15 @@ import {
   repayments,
   reportMilestones,
   reportVersions,
+  recommendations,
   riskAlerts,
   transactions,
+  user,
   type DatabaseExecutor,
 } from "@prudent/db";
 import type { RiskAlertDetails } from "@prudent/domain";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { visibleTransactions, type AccessScope } from "../access/access-scope";
 
 export interface PublishedVersion {
   versionId: string;
@@ -33,6 +36,7 @@ export interface AlertRecord {
   openedAt: Date;
   resolvedAt: Date | null;
   reportVersion: { reportId: string; version: number } | null;
+  transaction: { id: string; reference: string; title: string };
 }
 
 @Injectable()
@@ -183,10 +187,36 @@ export class RisksRepository {
     return row ?? null;
   }
 
-  async alerts(
+  alerts(executor: DatabaseExecutor, transactionId: string, onlyOpen = false) {
+    return this.selectAlerts(
+      executor,
+      and(
+        eq(riskAlerts.transactionId, transactionId),
+        onlyOpen ? eq(riskAlerts.status, "open") : undefined,
+      ),
+    );
+  }
+
+  /** Every alert on the transactions the scope may see. */
+  visibleAlerts(executor: DatabaseExecutor, scope: AccessScope) {
+    return this.selectAlerts(executor, visibleTransactions(scope));
+  }
+
+  async visibleAlert(
     executor: DatabaseExecutor,
-    transactionId: string,
-    onlyOpen = false,
+    scope: AccessScope,
+    id: string,
+  ) {
+    const [alert] = await this.selectAlerts(
+      executor,
+      and(eq(riskAlerts.id, id), visibleTransactions(scope)),
+    );
+    return alert ?? null;
+  }
+
+  private async selectAlerts(
+    executor: DatabaseExecutor,
+    where: SQL | undefined,
   ): Promise<AlertRecord[]> {
     const rows = await executor
       .select({
@@ -198,18 +228,19 @@ export class RisksRepository {
         resolvedAt: riskAlerts.resolvedAt,
         reportId: reportVersions.reportId,
         version: reportVersions.version,
+        transaction: {
+          id: transactions.id,
+          reference: transactions.reference,
+          title: transactions.title,
+        },
       })
       .from(riskAlerts)
+      .innerJoin(transactions, eq(transactions.id, riskAlerts.transactionId))
       .leftJoin(
         reportVersions,
         eq(reportVersions.id, riskAlerts.reportVersionId),
       )
-      .where(
-        and(
-          eq(riskAlerts.transactionId, transactionId),
-          onlyOpen ? eq(riskAlerts.status, "open") : undefined,
-        ),
-      )
+      .where(where)
       // Open first, then the most recent.
       .orderBy(
         sql`${riskAlerts.status} = 'open' desc`,
@@ -220,6 +251,73 @@ export class RisksRepository {
       reportVersion:
         reportId !== null && version !== null ? { reportId, version } : null,
     }));
+  }
+
+  async recommendations(
+    executor: DatabaseExecutor,
+    alertIds: readonly string[],
+  ) {
+    if (alertIds.length === 0) return [];
+    return executor
+      .select({
+        id: recommendations.id,
+        alertId: recommendations.alertId,
+        action: recommendations.action,
+        responsibleParty: recommendations.responsibleParty,
+        dueOn: recommendations.dueOn,
+        status: recommendations.status,
+        createdBy: user.name,
+        createdAt: recommendations.createdAt,
+        completedAt: recommendations.completedAt,
+      })
+      .from(recommendations)
+      .innerJoin(user, eq(user.id, recommendations.createdBy))
+      .where(inArray(recommendations.alertId, [...alertIds]))
+      .orderBy(asc(recommendations.createdAt));
+  }
+
+  async recommendation(executor: DatabaseExecutor, id: string) {
+    const [row] = await executor
+      .select({
+        id: recommendations.id,
+        alertId: recommendations.alertId,
+        status: recommendations.status,
+        transactionId: riskAlerts.transactionId,
+      })
+      .from(recommendations)
+      .innerJoin(riskAlerts, eq(riskAlerts.id, recommendations.alertId))
+      .where(eq(recommendations.id, id))
+      .for("update", { of: recommendations });
+    return row ?? null;
+  }
+
+  async addRecommendation(
+    executor: DatabaseExecutor,
+    row: {
+      alertId: string;
+      action: string;
+      responsibleParty: "investor" | "investee" | "prudent";
+      dueOn: string;
+      createdBy: string;
+    },
+  ): Promise<string> {
+    const [created] = await executor
+      .insert(recommendations)
+      .values(row)
+      .returning({ id: recommendations.id });
+    if (!created) throw new Error("Adding a recommendation returned no row");
+    return created.id;
+  }
+
+  async completeRecommendation(
+    executor: DatabaseExecutor,
+    id: string,
+    completedBy: string,
+  ): Promise<void> {
+    await executor
+      .update(recommendations)
+      .set({ status: "completed", completedAt: new Date(), completedBy })
+      .where(eq(recommendations.id, id));
   }
 
   async open(

@@ -78,7 +78,7 @@ export const reportVersions = pgTable(
     check(
       "report_versions_amendment_reason",
       sql`case when ${t.version} = 1 then ${t.amendmentReason} is null
-        else length(trim(${t.amendmentReason})) > 0 end`,
+        else length(trim(coalesce(${t.amendmentReason}, ''))) > 0 end`,
     ),
     check(
       "report_versions_verifier_not_author",

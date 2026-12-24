@@ -569,7 +569,7 @@ export function TransactionForm() {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.push("/prudent")}
+          onClick={() => router.push("/prudent/transactions")}
         >
           Cancel
         </Button>

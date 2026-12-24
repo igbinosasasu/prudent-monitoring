@@ -4,6 +4,7 @@ import {
   auditEvents,
   evidence,
   monitoringReports,
+  recommendations,
   repayments,
   reportMilestones,
   reportVersions,
@@ -591,4 +592,58 @@ describe("report headings and shared evidence", () => {
     );
     expect(error.constraint).toBe("risk_alerts_one_open_per_breach");
   });
+});
+
+describe("reversal reasons and completed recommendations", () => {
+  rolledBack("refuses an amendment without a reason", async (db) => {
+    const { report } = await seedAlpha(db);
+    await db.insert(reportVersions).values(publishedVersion(report.id, 1));
+    const error = await refusal(db, () =>
+      db.insert(reportVersions).values({
+        ...draftVersion(report.id),
+        version: 2,
+      }),
+    );
+    expect(error.constraint).toBe("report_versions_amendment_reason");
+  });
+
+  rolledBack("refuses a reversal without a reason", async (db) => {
+    const { investment } = await seedAlpha(db);
+    const paid = await recordRepayment(db, investment.id, millionNaira(5));
+    const error = await refusal(db, () =>
+      db.insert(repayments).values({
+        investmentId: investment.id,
+        amountKobo: millionNaira(5),
+        receivedOn: "2026-03-20",
+        reference: "Reversal",
+        recordedBy: ANALYST_ID,
+        reversesId: paid.id,
+      }),
+    );
+    expect(error.constraint).toBe("repayments_reason_on_reversal");
+  });
+
+  rolledBack(
+    "refuses a completed recommendation that does not say who completed it",
+    async (db) => {
+      const { transaction } = await seedAlpha(db);
+      const [alert] = await db
+        .insert(riskAlerts)
+        .values(alphaShortfall(transaction.id))
+        .returning();
+      const error = await refusal(db, () =>
+        db.insert(recommendations).values({
+          alertId: alert!.id,
+          action: "Agree a buying plan",
+          responsibleParty: "investee",
+          dueOn: "2026-04-30",
+          status: "completed",
+          createdBy: ANALYST_ID,
+        }),
+      );
+      expect(error.constraint).toBe(
+        "recommendations_completion_matches_status",
+      );
+    },
+  );
 });

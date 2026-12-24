@@ -16,8 +16,10 @@ import {
 } from "@prudent/ui/lib/format";
 import { formatNaira } from "@prudent/ui/lib/money";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Portal } from "@/features/session/portals";
-import { useAlerts, type Alert } from "./risks-queries";
+import { RecommendationList } from "./recommendations";
+import { useAlerts, useVisibleAlerts, type Alert } from "./risks-queries";
 
 type Figures = Alert["figures"];
 
@@ -87,6 +89,23 @@ function numbersOf(figures: Figures) {
   }
 }
 
+function LoadFailed({ retry }: { retry: () => void }) {
+  return (
+    <Card>
+      <ErrorState
+        title="Risks could not be loaded"
+        description="The connection to Prudent failed. Check your connection, then try again."
+        action={
+          <Button variant="secondary" onClick={retry}>
+            Try again
+          </Button>
+        }
+      />
+    </Card>
+  );
+}
+
+/** The risks tab of one transaction. */
 export function AlertList({
   portal,
   transactionId,
@@ -98,21 +117,7 @@ export function AlertList({
   if (alerts.isPending) {
     return <Skeleton className="h-40 w-full rounded-card" />;
   }
-  if (alerts.isError) {
-    return (
-      <Card>
-        <ErrorState
-          title="Risks could not be loaded"
-          description="The connection to Prudent failed. Check your connection, then try again."
-          action={
-            <Button variant="secondary" onClick={() => alerts.refetch()}>
-              Try again
-            </Button>
-          }
-        />
-      </Card>
-    );
-  }
+  if (alerts.isError) return <LoadFailed retry={() => alerts.refetch()} />;
   if (alerts.data.length === 0) {
     return (
       <Card>
@@ -127,46 +132,144 @@ export function AlertList({
     <ul className="flex flex-col gap-4">
       {alerts.data.map((alert) => (
         <li key={alert.id}>
-          <Card>
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <h3 className="text-section-title">
-                  {TITLES[alert.figures.kind]}
-                </h3>
-                {alert.status === "open" ? (
-                  <Badge
-                    variant={
-                      alert.severity === "critical" ? "destructive" : "warning"
-                    }
-                  >
-                    {alert.severity === "critical" ? "Critical" : "Warning"}
-                  </Badge>
-                ) : (
-                  <Badge variant="outline">Resolved</Badge>
-                )}
-              </div>
-              <p className="text-body">{alertSentence(alert.figures)}</p>
-              <KeyValueList rows={numbersOf(alert.figures)} />
-              <p className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
-                <span>Opened {formatDate(alert.openedAt.slice(0, 10))}</span>
-                {alert.resolvedAt && (
-                  <span>
-                    Resolved {formatDate(alert.resolvedAt.slice(0, 10))}
-                  </span>
-                )}
-                {alert.reportVersion && (
-                  <Link
-                    className="text-brand hover:underline"
-                    href={`/${portal}/transactions/${transactionId}/reports/${alert.reportVersion.reportId}?version=${alert.reportVersion.version}`}
-                  >
-                    From report version {alert.reportVersion.version}
-                  </Link>
-                )}
-              </p>
-            </div>
-          </Card>
+          <AlertCard alert={alert} portal={portal} />
         </li>
       ))}
     </ul>
+  );
+}
+
+const EMPTY_ALERTS: Record<Portal, string> = {
+  prudent:
+    "No transaction has broken a rule. Alerts appear here by themselves when a published report or the calendar does.",
+  investor:
+    "None of your transactions has broken a rule. Alerts appear here by themselves when one does.",
+  investee:
+    "None of your transactions has broken a rule. Alerts appear here by themselves when one does.",
+};
+
+/** Every alert the person may see: open first, then resolved. */
+export function AllAlerts({ portal }: { portal: Portal }) {
+  const alerts = useVisibleAlerts();
+  if (alerts.isPending) {
+    return <Skeleton className="h-64 w-full rounded-card" />;
+  }
+  if (alerts.isError) return <LoadFailed retry={() => alerts.refetch()} />;
+  if (alerts.data.length === 0) {
+    return (
+      <Card>
+        <EmptyState title="No alerts" description={EMPTY_ALERTS[portal]} />
+      </Card>
+    );
+  }
+  const open = alerts.data.filter((alert) => alert.status === "open");
+  const resolved = alerts.data.filter((alert) => alert.status === "resolved");
+  return (
+    <div className="flex flex-col gap-10">
+      <AlertGroup title={`Open (${open.length})`} empty="Nothing is open.">
+        {open.map((alert) => (
+          <AlertCard
+            key={alert.id}
+            alert={alert}
+            portal={portal}
+            showTransaction
+          />
+        ))}
+      </AlertGroup>
+      {resolved.length > 0 && (
+        <AlertGroup title={`Resolved (${resolved.length})`} empty="">
+          {resolved.map((alert) => (
+            <AlertCard
+              key={alert.id}
+              alert={alert}
+              portal={portal}
+              showTransaction
+            />
+          ))}
+        </AlertGroup>
+      )}
+    </div>
+  );
+}
+
+function AlertGroup({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty: string;
+  children: ReactNode[];
+}) {
+  return (
+    <section className="flex flex-col gap-4">
+      <h2 className="text-section-title">{title}</h2>
+      {children.length === 0 ? (
+        <p className="text-body text-muted-foreground">{empty}</p>
+      ) : (
+        <ul className="flex flex-col gap-4">
+          {children.map((child, index) => (
+            <li key={index}>{child}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function AlertCard({
+  alert,
+  portal,
+  showTransaction = false,
+}: {
+  alert: Alert;
+  portal: Portal;
+  showTransaction?: boolean;
+}) {
+  const transactionHref = `/${portal}/transactions/${alert.transaction.id}`;
+  return (
+    <Card>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-section-title">{TITLES[alert.figures.kind]}</h3>
+          {alert.status === "open" ? (
+            <Badge
+              variant={
+                alert.severity === "critical" ? "destructive" : "warning"
+              }
+            >
+              {alert.severity === "critical" ? "Critical" : "Warning"}
+            </Badge>
+          ) : (
+            <Badge variant="outline">Resolved</Badge>
+          )}
+        </div>
+        {showTransaction && (
+          <Link
+            href={`${transactionHref}?tab=risks`}
+            className="w-fit text-label text-brand hover:underline"
+          >
+            {alert.transaction.reference} · {alert.transaction.title}
+          </Link>
+        )}
+        <p className="text-body">{alertSentence(alert.figures)}</p>
+        <KeyValueList rows={numbersOf(alert.figures)} />
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
+          <span>Opened {formatDate(alert.openedAt.slice(0, 10))}</span>
+          {alert.resolvedAt && (
+            <span>Resolved {formatDate(alert.resolvedAt.slice(0, 10))}</span>
+          )}
+          {alert.reportVersion && (
+            <Link
+              className="text-brand hover:underline"
+              href={`${transactionHref}/reports/${alert.reportVersion.reportId}?version=${alert.reportVersion.version}`}
+            >
+              From report version {alert.reportVersion.version}
+            </Link>
+          )}
+        </p>
+        <RecommendationList alert={alert} portal={portal} />
+      </div>
+    </Card>
   );
 }

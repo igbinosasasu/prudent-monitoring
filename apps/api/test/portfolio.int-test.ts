@@ -1,0 +1,434 @@
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import {
+  commodities,
+  createDatabase,
+  organisations,
+  transactions,
+} from "@prudent/db";
+import { testDatabaseUrl } from "@prudent/db/testing";
+import { eq } from "drizzle-orm";
+import request from "supertest";
+import type { App } from "supertest/types";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { RiskSchedule } from "../dist/risks/risk-schedule.js";
+import { signIn, startTestApp, WEB_ORIGIN } from "./test-app";
+
+let app: NestExpressApplication;
+let server: App;
+const database = createDatabase(testDatabaseUrl());
+const cookies: Record<string, string> = {};
+const ids: Record<string, string> = {};
+const MILLION = 1_000_000 * 100;
+
+const PEOPLE = {
+  analyst: "analyst@prudent.example",
+  verifier: "verifier@prudent.example",
+  investorA: "investor.a@capital.example",
+  investorB: "investor.b@capital.example",
+  alpha: "alpha@commodities.example",
+} as const;
+type Person = keyof typeof PEOPLE;
+
+beforeAll(async () => {
+  app = await startTestApp();
+  server = app.getHttpServer();
+  for (const [name, email] of Object.entries(PEOPLE)) {
+    cookies[name] = await signIn(server, email);
+  }
+  for (const name of ["Investor A", "Investor B", "Alpha Commodities"]) {
+    const [row] = await database.db
+      .select({ id: organisations.id })
+      .from(organisations)
+      .where(eq(organisations.name, name));
+    if (!row) throw new Error(`${name} missing`);
+    ids[name] = row.id;
+  }
+  const [sesame] = await database.db
+    .select({ id: commodities.id })
+    .from(commodities)
+    .where(eq(commodities.slug, "sesame"));
+  if (!sesame) throw new Error("Sesame missing");
+  ids.sesame = sesame.id;
+});
+
+afterAll(async () => {
+  await app.close();
+  await database.pool.end();
+});
+
+function call(
+  who: Person,
+  method: "get" | "post" | "patch",
+  path: string,
+  body?: object,
+) {
+  const pending = request(server)
+    [method](`/api${path}`)
+    .set("origin", WEB_ORIGIN)
+    .set("cookie", cookies[who] ?? "");
+  return body ? pending.send(body) : pending;
+}
+
+interface Investment {
+  id: string;
+  investor: { name: string };
+  outstandingPrincipalKobo: number;
+  closed: boolean;
+  repayments: {
+    id: string;
+    reference: string;
+    amountKobo: number;
+    reversedBy: string | null;
+  }[];
+}
+interface Detail {
+  id: string;
+  investments: Investment[];
+  milestones: { id: string; title: string; state: string }[];
+}
+
+async function newTransaction(
+  options: { investors?: string[]; firstDueOn?: string } = {},
+): Promise<Detail> {
+  const investors = options.investors ?? ["Investor A"];
+  const response = await call("analyst", "post", "/transactions", {
+    investeeId: ids["Alpha Commodities"],
+    commodityId: ids.sesame,
+    title: `Alpha sesame ${Math.random().toString(36).slice(2, 8)}`,
+    activity: "Buy sesame around Kano, store it and sell to exporters.",
+    location: "Kano",
+    plannedVolumeKg: 100_000,
+    procurementPriceKoboPerTonne: null,
+    projectedSalePriceKoboPerTonne: null,
+    shortfallThresholdBps: 1_000,
+    startsOn: "2026-10-01",
+    endsOn: "2027-12-31",
+    investments: investors.map((name, index) => ({
+      investorId: ids[name],
+      principalKobo: (index === 0 ? 100 : 30) * MILLION,
+      principalDueOn: "2027-12-31",
+      contractStartsOn: "2026-10-01",
+      contractEndsOn: "2027-12-31",
+    })),
+    milestones: [
+      {
+        title: "50 tonnes in store",
+        dueOn: options.firstDueOn ?? "2027-06-30",
+      },
+      { title: "All sesame sold", dueOn: "2027-11-30" },
+    ],
+  });
+  expect(response.status, JSON.stringify(response.body)).toBe(201);
+  return response.body;
+}
+
+function investmentOf(detail: Detail, investor = "Investor A"): Investment {
+  const found = detail.investments.find((i) => i.investor.name === investor);
+  if (!found) throw new Error(`${investor} not in transaction`);
+  return found;
+}
+
+function repay(
+  investmentId: string,
+  millions: number,
+  reference = "NIP transfer 0001",
+) {
+  return call("analyst", "post", `/investments/${investmentId}/repayments`, {
+    amountKobo: millions * MILLION,
+    receivedOn: "2026-12-20",
+    reference,
+  });
+}
+
+describe("repayments", () => {
+  it("refuses a repayment larger than the outstanding principal", async () => {
+    const detail = await newTransaction();
+    const response = await repay(investmentOf(detail).id, 101);
+    expect(response.status).toBe(400);
+    expect(response.body.fields).toEqual([
+      {
+        path: "amountKobo",
+        message:
+          "This is more than the principal still outstanding on this investment.",
+      },
+    ]);
+  });
+
+  it("refuses the second of two repayments recorded at once that together exceed it", async () => {
+    const investment = investmentOf(await newTransaction());
+    const [first, second] = await Promise.all([
+      repay(investment.id, 60, "NIP transfer A"),
+      repay(investment.id, 60, "NIP transfer B"),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([201, 400]);
+  });
+
+  it("restores the outstanding principal on a reversal, which cannot be repeated", async () => {
+    const detail = await newTransaction();
+    const paid: Detail = (await repay(investmentOf(detail).id, 20)).body;
+    expect(investmentOf(paid).outstandingPrincipalKobo).toBe(80 * MILLION);
+    const repaymentId = investmentOf(paid).repayments[0]?.id;
+
+    const reversed = await call(
+      "analyst",
+      "post",
+      `/repayments/${repaymentId}/reversal`,
+      {
+        reason: "Recorded against the wrong investment",
+      },
+    );
+    expect(reversed.status).toBe(201);
+    const after = investmentOf(reversed.body);
+    expect(after.outstandingPrincipalKobo).toBe(100 * MILLION);
+    expect(after.repayments).toHaveLength(2);
+    expect(after.repayments[0]?.reversedBy).toBe(after.repayments[1]?.id);
+
+    const again = await call(
+      "analyst",
+      "post",
+      `/repayments/${repaymentId}/reversal`,
+      {
+        reason: "Twice",
+      },
+    );
+    expect(again.status).toBe(409);
+    expect(again.body.message).toBe(
+      "This repayment has already been reversed.",
+    );
+  });
+
+  it("refuses to close an investment while principal is outstanding", async () => {
+    const investment = investmentOf(await newTransaction());
+    const early = await call(
+      "analyst",
+      "post",
+      `/investments/${investment.id}/close`,
+    );
+    expect(early.status).toBe(409);
+    expect(early.body.message).toBe(
+      "Principal is still outstanding, so this investment cannot be closed.",
+    );
+    await repay(investment.id, 100);
+    const closed = await call(
+      "analyst",
+      "post",
+      `/investments/${investment.id}/close`,
+    );
+    expect(closed.status).toBe(201);
+    expect(investmentOf(closed.body).closed).toBe(true);
+  });
+
+  it("never shows an investor another investor's repayment", async () => {
+    const detail = await newTransaction({
+      investors: ["Investor A", "Investor B"],
+    });
+    await repay(
+      investmentOf(detail, "Investor B").id,
+      7,
+      "NIP transfer FOR-B-ONLY",
+    );
+    const asA = await call("investorA", "get", `/transactions/${detail.id}`);
+    expect(asA.status).toBe(200);
+    expect(asA.text).not.toContain("FOR-B-ONLY");
+    expect(asA.text).not.toContain(String(7 * MILLION));
+    const asInvestee = await call("alpha", "get", `/transactions/${detail.id}`);
+    expect(asInvestee.text).toContain("FOR-B-ONLY");
+  });
+
+  it("does not move the transaction's updatedAt, so a verified report still publishes", async () => {
+    const detail = await newTransaction();
+    const report = await call(
+      "analyst",
+      "post",
+      `/transactions/${detail.id}/reports`,
+      {
+        title: "December visit",
+        visitedOn: "2026-12-20",
+        findings: "Counted stock.",
+        procuredVolumeKg: 95_000,
+        soldVolumeKg: 0,
+        milestones: [],
+      },
+    );
+    const reportId = report.body.id;
+    await call("analyst", "post", `/reports/${reportId}/submit`);
+    await call("verifier", "post", `/reports/${reportId}/verify`);
+    const before = await database.db
+      .select({ updatedAt: transactions.updatedAt })
+      .from(transactions)
+      .where(eq(transactions.id, detail.id));
+
+    const investment = investmentOf(detail);
+    const paid: Detail = (await repay(investment.id, 100)).body;
+    const repaymentId = investmentOf(paid).repayments[0]?.id;
+    await call("analyst", "post", `/repayments/${repaymentId}/reversal`, {
+      reason: "Bounced",
+    });
+    await repay(investment.id, 100, "NIP transfer again");
+    await call("analyst", "post", `/investments/${investment.id}/close`);
+
+    const after = await database.db
+      .select({ updatedAt: transactions.updatedAt })
+      .from(transactions)
+      .where(eq(transactions.id, detail.id));
+    expect(after).toEqual(before);
+    const published = await call(
+      "verifier",
+      "post",
+      `/reports/${reportId}/publish`,
+    );
+    expect(published.status).toBe(201);
+  });
+});
+
+describe("what an investee may do", () => {
+  it("refuses an investee who records or changes anything", async () => {
+    const detail = await newTransaction();
+    const investment = investmentOf(
+      (await repay(investmentOf(detail).id, 10)).body,
+    );
+    const repaymentId = investment.repayments[0]?.id;
+    const attempts = [
+      call("alpha", "post", `/investments/${investment.id}/repayments`, {
+        amountKobo: MILLION,
+        receivedOn: "2026-12-20",
+        reference: "Self-reported",
+      }),
+      call("alpha", "post", `/repayments/${repaymentId}/reversal`, {
+        reason: "No",
+      }),
+      call("alpha", "post", `/investments/${investment.id}/close`),
+      call("alpha", "patch", `/transactions/${detail.id}`, {
+        title: "Renamed",
+      }),
+      call("alpha", "post", `/transactions/${detail.id}/reports`, {}),
+      call(
+        "alpha",
+        "post",
+        "/alerts/00000000-0000-4000-8000-000000000000/recommendations",
+        {
+          action: "Do nothing",
+          responsibleParty: "prudent",
+          dueOn: "2027-01-10",
+        },
+      ),
+      call(
+        "alpha",
+        "post",
+        "/recommendations/00000000-0000-4000-8000-000000000000/complete",
+      ),
+      call("alpha", "get", "/activity"),
+    ];
+    for (const response of await Promise.all(attempts)) {
+      expect(response.status).toBe(403);
+    }
+  });
+});
+
+describe("risks over time", () => {
+  it("opens an alert for an overdue milestone, and a published completion resolves it", async () => {
+    const detail = await newTransaction({ firstDueOn: "2026-12-01" });
+    const overdue = detail.milestones[0];
+    if (!overdue) throw new Error("No milestone");
+
+    const run = await app.get(RiskSchedule).runOnce();
+    expect(run?.failed).toBe(0);
+    const opened = await call(
+      "investorA",
+      "get",
+      `/transactions/${detail.id}/alerts`,
+    );
+    expect(opened.body).toEqual([
+      expect.objectContaining({
+        status: "open",
+        severity: "warning",
+        figures: {
+          kind: "milestone_overdue",
+          milestoneId: overdue.id,
+          title: "50 tonnes in store",
+          dueOn: "2026-12-01",
+        },
+      }),
+    ]);
+
+    const report = await call(
+      "analyst",
+      "post",
+      `/transactions/${detail.id}/reports`,
+      {
+        title: "December visit",
+        visitedOn: "2026-12-20",
+        findings: "50 tonnes found in store.",
+        procuredVolumeKg: 95_000,
+        soldVolumeKg: 0,
+        milestones: [{ milestoneId: overdue.id, completedOn: "2026-12-05" }],
+      },
+    );
+    const reportId = report.body.id;
+    await call("analyst", "post", `/reports/${reportId}/submit`);
+    await call("verifier", "post", `/reports/${reportId}/verify`);
+    await call("verifier", "post", `/reports/${reportId}/publish`);
+    const resolved = await call(
+      "investorA",
+      "get",
+      `/transactions/${detail.id}/alerts`,
+    );
+    expect(
+      resolved.body.map((alert: { status: string }) => alert.status),
+    ).toEqual(["resolved"]);
+  });
+
+  it("lets Prudent add and complete a recommendation the investee can read", async () => {
+    const detail = await newTransaction({ firstDueOn: "2026-12-02" });
+    await app.get(RiskSchedule).runOnce();
+    const [alert] = (
+      await call("analyst", "get", `/transactions/${detail.id}/alerts`)
+    ).body;
+    const past = await call(
+      "analyst",
+      "post",
+      `/alerts/${alert.id}/recommendations`,
+      {
+        action: "Confirm the new date for the first 50 tonnes",
+        responsibleParty: "investee",
+        dueOn: "2026-01-01",
+      },
+    );
+    expect(past.status).toBe(400);
+    const added = await call(
+      "analyst",
+      "post",
+      `/alerts/${alert.id}/recommendations`,
+      {
+        action: "Confirm the new date for the first 50 tonnes",
+        responsibleParty: "investee",
+        dueOn: "2027-01-15",
+      },
+    );
+    expect(added.status).toBe(201);
+    const recommendation = added.body.recommendations[0];
+    expect(recommendation).toMatchObject({
+      state: "open",
+      responsibleParty: "investee",
+    });
+
+    const home = await call("alpha", "get", "/portfolio");
+    expect(
+      home.body.actions.some(
+        (action: { id: string }) => action.id === recommendation.id,
+      ),
+    ).toBe(true);
+    const completed = await call(
+      "analyst",
+      "post",
+      `/recommendations/${recommendation.id}/complete`,
+    );
+    expect(completed.body.recommendations[0].state).toBe("completed");
+    const again = await call(
+      "analyst",
+      "post",
+      `/recommendations/${recommendation.id}/complete`,
+    );
+    expect(again.status).toBe(409);
+  });
+});

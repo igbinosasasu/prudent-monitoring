@@ -1,29 +1,45 @@
-import { Injectable } from "@nestjs/common";
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { DatabaseExecutor } from "@prudent/db";
 import {
   alertSeverity,
   breachKey,
   currentReport,
   investorExposure,
+  isCalendarDate,
   lagosToday,
   milestoneCompletedOn,
   milestoneState,
   outstandingPrincipal,
   procurementShortfallBps,
+  recommendationState,
   riskBreaches,
   stockCover,
   unsoldVolumeKg,
   type RiskAlertDetails,
 } from "@prudent/domain";
 import type { AccessScope } from "../access/access-scope";
+import type { PrudentScope } from "../access/access.decorators";
+import { InvalidFieldsException } from "../http/invalid-fields";
 import { AuditService } from "../audit/audit.service";
+import { DatabaseConnection } from "../database.connection";
 import type {
   AlertFigures,
   AlertView,
   Breach,
+  RecommendationInput,
   RiskPicture,
 } from "./risk.types";
-import { RisksRepository, type PublishedVersion } from "./risks.repository";
+import {
+  RisksRepository,
+  type AlertRecord,
+  type PublishedVersion,
+} from "./risks.repository";
+
+const ALERT_NOT_FOUND = "Alert not found.";
 
 /** A version about to be published, in place of its report's current one. */
 export type Candidate = PublishedVersion;
@@ -37,6 +53,7 @@ interface Assessment {
 @Injectable()
 export class RisksService {
   constructor(
+    private readonly connection: DatabaseConnection,
     private readonly risks: RisksRepository,
     private readonly audit: AuditService,
   ) {}
@@ -51,12 +68,12 @@ export class RisksService {
     candidate?: Candidate,
   ): Promise<Assessment> {
     const terms = await this.risks.terms(executor, transactionId);
-    const [stored, milestoneRows, ledger, price] = await Promise.all([
-      this.risks.publishedVersions(executor, transactionId),
-      this.risks.milestones(executor, transactionId),
-      this.risks.ledger(executor, transactionId),
-      this.risks.latestPrice(executor, terms.commodityId),
-    ]);
+    // One after another: this often runs inside a database transaction,
+    // whose single connection runs one query at a time.
+    const stored = await this.risks.publishedVersions(executor, transactionId);
+    const milestoneRows = await this.risks.milestones(executor, transactionId);
+    const ledger = await this.risks.ledger(executor, transactionId);
+    const price = await this.risks.latestPrice(executor, terms.commodityId);
     const published = candidate
       ? [
           ...stored.filter(
@@ -197,14 +214,138 @@ export class RisksService {
     scope: AccessScope,
     transactionId: string,
   ): Promise<AlertView[]> {
-    const records = await this.risks.alerts(executor, transactionId);
+    return this.views(
+      executor,
+      scope,
+      await this.risks.alerts(executor, transactionId),
+    );
+  }
+
+  /** Every alert the person may see, open first. */
+  async visibleAlerts(scope: AccessScope): Promise<AlertView[]> {
+    const { db } = this.connection;
+    return this.views(db, scope, await this.risks.visibleAlerts(db, scope));
+  }
+
+  addRecommendation(
+    scope: PrudentScope,
+    alertId: string,
+    input: RecommendationInput,
+  ): Promise<AlertView> {
+    return this.connection.db.transaction(async (executor) => {
+      const alert = await this.risks.visibleAlert(executor, scope, alertId);
+      if (!alert) throw new NotFoundException(ALERT_NOT_FOUND);
+      if (alert.status !== "open") {
+        throw new ConflictException(
+          "This alert is resolved, so it takes no new recommendations.",
+        );
+      }
+      if (!isCalendarDate(input.dueOn)) {
+        throw new InvalidFieldsException([
+          { path: "dueOn", message: "Enter a real date." },
+        ]);
+      }
+      if (input.dueOn < lagosToday(new Date())) {
+        throw new InvalidFieldsException([
+          { path: "dueOn", message: "The due date cannot be in the past." },
+        ]);
+      }
+      const id = await this.risks.addRecommendation(executor, {
+        alertId,
+        action: input.action,
+        responsibleParty: input.responsibleParty,
+        dueOn: input.dueOn,
+        createdBy: scope.userId,
+      });
+      await this.audit.record(executor, {
+        actorId: scope.userId,
+        action: "recommendation.added",
+        entityType: "recommendation",
+        entityId: id,
+        transactionId: alert.transaction.id,
+        details: { alertId, ...input },
+      });
+      const [view] = await this.views(executor, scope, [alert]);
+      if (!view) throw new Error("Alert view missing");
+      return view;
+    });
+  }
+
+  completeRecommendation(
+    scope: PrudentScope,
+    recommendationId: string,
+  ): Promise<AlertView> {
+    return this.connection.db.transaction(async (executor) => {
+      const recommendation = await this.risks.recommendation(
+        executor,
+        recommendationId,
+      );
+      if (!recommendation)
+        throw new NotFoundException("Recommendation not found.");
+      if (recommendation.status === "completed") {
+        throw new ConflictException(
+          "This recommendation is already completed.",
+        );
+      }
+      await this.risks.completeRecommendation(
+        executor,
+        recommendationId,
+        scope.userId,
+      );
+      await this.audit.record(executor, {
+        actorId: scope.userId,
+        action: "recommendation.completed",
+        entityType: "recommendation",
+        entityId: recommendationId,
+        transactionId: recommendation.transactionId,
+        details: { alertId: recommendation.alertId },
+      });
+      const alert = await this.risks.visibleAlert(
+        executor,
+        scope,
+        recommendation.alertId,
+      );
+      if (!alert) throw new Error("Alert missing for a recommendation");
+      const [view] = await this.views(executor, scope, [alert]);
+      if (!view) throw new Error("Alert view missing");
+      return view;
+    });
+  }
+
+  private async views(
+    executor: DatabaseExecutor,
+    scope: AccessScope,
+    records: readonly AlertRecord[],
+  ): Promise<AlertView[]> {
+    const today = lagosToday(new Date());
+    const actions = await this.risks.recommendations(
+      executor,
+      records.map((record) => record.id),
+    );
     return records.map((record) => ({
       id: record.id,
+      transaction: record.transaction,
       status: record.status,
       openedAt: record.openedAt.toISOString(),
       resolvedAt: record.resolvedAt?.toISOString() ?? null,
       reportVersion: record.reportVersion,
       ...breach(record.details, scope.party !== "investor", record.severity),
+      recommendations: actions
+        .filter((action) => action.alertId === record.id)
+        .map((action) => ({
+          id: action.id,
+          action: action.action,
+          responsibleParty: action.responsibleParty,
+          dueOn: action.dueOn,
+          state: recommendationState(
+            action.status === "completed",
+            action.dueOn,
+            today,
+          ),
+          createdBy: action.createdBy,
+          createdAt: action.createdAt.toISOString(),
+          completedAt: action.completedAt?.toISOString() ?? null,
+        })),
     }));
   }
 }

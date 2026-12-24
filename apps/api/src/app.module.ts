@@ -5,7 +5,10 @@ import { CoreModule } from "./core.module";
 import { HealthModule } from "./health/health.module";
 import { MeModule } from "./me/me.module";
 import { OrganisationsModule } from "./organisations/organisations.module";
+import { PortfolioModule } from "./portfolio/portfolio.module";
+import { RepaymentsModule } from "./repayments/repayments.module";
 import { ReportsModule } from "./reports/reports.module";
+import { RisksModule } from "./risks/risks.module";
 import { TransactionsModule } from "./transactions/transactions.module";
 
 @Module({})
@@ -23,6 +26,9 @@ export class AppModule {
         CommoditiesModule,
         TransactionsModule,
         ReportsModule,
+        RepaymentsModule,
+        RisksModule,
+        PortfolioModule,
       ],
     };
   }

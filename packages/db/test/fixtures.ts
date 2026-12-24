@@ -137,6 +137,8 @@ export async function recordRepayment(
       reference: reversesId === null ? "Bank transfer" : "Reversal",
       recordedBy: ANALYST_ID,
       reversesId,
+      reason:
+        reversesId === null ? null : "Recorded against the wrong investment",
     })
     .returning();
   return row!;

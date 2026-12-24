@@ -203,11 +203,14 @@ export class TransactionsService {
     // The same answer whether the transaction does not exist or belongs to
     // someone else, so a caller cannot learn which.
     if (!record) throw new NotFoundException(NOT_FOUND);
-    const [ledger, assessment, termsLocked] = await Promise.all([
-      this.transactions.ledger(executor, scope, [id]),
-      this.risks.assess(executor, id),
-      this.transactions.hasPublishedReport(executor, id),
-    ]);
+    // One after another: inside a database transaction every query shares
+    // one connection, which runs a single query at a time.
+    const ledger = await this.transactions.ledger(executor, scope, [id]);
+    const assessment = await this.risks.assess(executor, id);
+    const termsLocked = await this.transactions.hasPublishedReport(
+      executor,
+      id,
+    );
     const investments = investmentViews(ledger);
     return {
       ...summary(
@@ -360,6 +363,22 @@ function investmentViews(ledger: InvestmentLedger): InvestmentView[] {
       contractStartsOn: investment.contractStartsOn,
       contractEndsOn: investment.contractEndsOn,
       closed: investment.closedAt !== null,
+      repayments: ledger.repayments
+        .filter((repayment) => repayment.investmentId === investment.id)
+        .map((repayment) => ({
+          id: repayment.id,
+          amountKobo: repayment.amountKobo,
+          receivedOn: repayment.receivedOn,
+          reference: repayment.reference,
+          recordedAt: repayment.recordedAt.toISOString(),
+          reverses:
+            repayment.reversesId === null
+              ? null
+              : { id: repayment.reversesId, reason: repayment.reason ?? "" },
+          reversedBy:
+            ledger.repayments.find((other) => other.reversesId === repayment.id)
+              ?.id ?? null,
+        })),
     };
   });
 }

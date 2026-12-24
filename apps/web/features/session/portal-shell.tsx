@@ -9,7 +9,16 @@ import {
 import { Button } from "@prudent/ui/components/button";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, Factory, Landmark, LogOut } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Factory,
+  History,
+  KeyRound,
+  Landmark,
+  LayoutDashboard,
+  LogOut,
+  TriangleAlert,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -26,15 +35,53 @@ type NavLink = {
 
 // Only pages that exist are listed.
 function navigationFor(portal: Portal): NavLink[] {
-  const transactions: NavLink = {
-    href: `/${portal}`,
-    label: "Transactions",
-    icon: <ArrowLeftRight />,
-    covers: [`/${portal}/transactions`],
+  const alerts: NavLink = {
+    href: `/${portal}/alerts`,
+    label: "Alerts",
+    icon: <TriangleAlert />,
+    covers: [],
   };
-  if (portal !== "prudent") return [transactions];
+  if (portal !== "prudent") {
+    return [
+      {
+        href: `/${portal}`,
+        label: portal === "investor" ? "Portfolio" : "Overview",
+        icon: <LayoutDashboard />,
+        covers: [`/${portal}/transactions`],
+      },
+      alerts,
+      ...(portal === "investee"
+        ? [
+            {
+              href: "/investee/access",
+              label: "Access",
+              icon: <KeyRound />,
+              covers: [],
+            },
+          ]
+        : []),
+    ];
+  }
   return [
-    transactions,
+    {
+      href: "/prudent",
+      label: "Overview",
+      icon: <LayoutDashboard />,
+      covers: [],
+    },
+    {
+      href: "/prudent/transactions",
+      label: "Transactions",
+      icon: <ArrowLeftRight />,
+      covers: ["/prudent/transactions"],
+    },
+    alerts,
+    {
+      href: "/prudent/activity",
+      label: "Activity",
+      icon: <History />,
+      covers: [],
+    },
     {
       href: "/prudent/investees",
       label: "Investees",

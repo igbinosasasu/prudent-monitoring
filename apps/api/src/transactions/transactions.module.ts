@@ -7,7 +7,7 @@ import { TransactionsService } from "./transactions.service";
 
 @Module({
   imports: [OrganisationsModule, RisksModule],
-  exports: [TransactionsRepository],
+  exports: [TransactionsRepository, TransactionsService],
   controllers: [TransactionsController],
   providers: [TransactionsRepository, TransactionsService],
 })

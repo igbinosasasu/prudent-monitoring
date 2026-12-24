@@ -14,6 +14,7 @@ const routeDiscovery: AppConfig = {
   port: 3001,
   clientIpHeader: "x-forwarded-for",
   storage: { driver: "local", directory: "route-discovery-never-writes" },
+  riskCheckIntervalMs: null,
 };
 
 const config: INestiaConfig = {

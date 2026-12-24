@@ -17,6 +17,19 @@ export interface TransactionSummary {
   outstandingPrincipalKobo: number;
 }
 
+export interface RepaymentView {
+  id: string;
+  amountKobo: number;
+  /** YYYY-MM-DD */
+  receivedOn: string;
+  reference: string;
+  recordedAt: string;
+  /** Set on a reversal: the repayment it undoes, and why. */
+  reverses: { id: string; reason: string } | null;
+  /** Set on a repayment that has been reversed. */
+  reversedBy: string | null;
+}
+
 export interface InvestmentView {
   id: string;
   investor: { id: string; name: string };
@@ -30,6 +43,8 @@ export interface InvestmentView {
   /** YYYY-MM-DD */
   contractEndsOn: string;
   closed: boolean;
+  /** Repayments and reversals in the order received: the figures come from these. */
+  repayments: RepaymentView[];
 }
 
 export interface TransactionDetail extends TransactionSummary {

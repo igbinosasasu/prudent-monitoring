@@ -15,7 +15,9 @@
     "generate:api": "turbo run generate:api",
     "db:generate": "pnpm --filter @prudent/db run db:generate",
     "db:migrate": "turbo run db:migrate",
-    "db:seed": "turbo run db:seed"
+    "db:seed": "turbo run db:seed",
+    "demo:seed": "turbo build --filter=@prudent/api && pnpm --filter @prudent/api demo:seed",
+    "demo:reset": "turbo build --filter=@prudent/api && pnpm --filter @prudent/api demo:reset"
   },
   "devDependencies": {
     "@prudent/config": "workspace:*",

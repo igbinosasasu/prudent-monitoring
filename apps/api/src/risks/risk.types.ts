@@ -1,3 +1,5 @@
+import type { tags } from "typia";
+
 export type AlertKind =
   "procurement_shortfall" | "low_stock_cover" | "milestone_overdue";
 export type AlertSeverity = "warning" | "critical";
@@ -77,8 +79,23 @@ export interface Breach {
   figures: AlertFigures;
 }
 
+export interface RecommendationView {
+  id: string;
+  action: string;
+  responsibleParty: "investor" | "investee" | "prudent";
+  /** YYYY-MM-DD */
+  dueOn: string;
+  /** Overdue once the due date has passed and it is not completed. */
+  state: "open" | "overdue" | "completed";
+  createdBy: string;
+  createdAt: string;
+  completedAt: string | null;
+}
+
 export interface AlertView extends Breach {
   id: string;
+  transaction: { id: string; reference: string; title: string };
+  recommendations: RecommendationView[];
   status: "open" | "resolved";
   openedAt: string;
   resolvedAt: string | null;
@@ -91,4 +108,11 @@ export interface RiskPicture {
   figures: MonitoringFigures;
   milestones: MilestoneProgress[];
   alerts: Breach[];
+}
+
+export interface RecommendationInput {
+  action: string & tags.MinLength<1> & tags.MaxLength<2000>;
+  responsibleParty: "investor" | "investee" | "prudent";
+  /** YYYY-MM-DD, today or later. */
+  dueOn: string & tags.Format<"date">;
 }
