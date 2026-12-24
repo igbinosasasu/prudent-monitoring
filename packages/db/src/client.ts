@@ -9,3 +9,8 @@ export function createDatabase(connectionString: string) {
 }
 
 export type Database = ReturnType<typeof createDatabase>["db"];
+
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** Either the database or an open transaction on it. */
+export type DatabaseExecutor = Database | Transaction;

@@ -5,12 +5,21 @@ import { useEffect, type ReactNode } from "react";
 
 // Transitions stay on during a theme change so the switch thumb can slide.
 // No page surface animates its colours, so nothing else moves.
-export function ThemeProvider({ children }: { children: ReactNode }) {
+// next-themes sets the theme with a small inline script before first paint;
+// the nonce lets that one script past the content security policy.
+export function ThemeProvider({
+  nonce,
+  children,
+}: {
+  nonce?: string;
+  children: ReactNode;
+}) {
   return (
     <NextThemesProvider
       attribute="class"
       defaultTheme="light"
       enableSystem={false}
+      nonce={nonce}
     >
       <ThemeHotkey />
       {children}

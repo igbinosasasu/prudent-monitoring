@@ -4,14 +4,16 @@ import { resolve } from "node:path";
 // The repository root, from both src and dist.
 const envFile = resolve(__dirname, "../../../.env");
 
-type DatabaseVariable = "DATABASE_URL" | "TEST_DATABASE_URL";
+function loadEnvFile(): void {
+  // Hosts such as Railway have no .env file and set real variables, which
+  // loadEnvFile never overrides.
+  if (existsSync(envFile)) process.loadEnvFile(envFile);
+}
 
-// Hosts such as Railway have no .env file and set real variables, which
-// loadEnvFile never overrides.
-export function readEnv<Name extends DatabaseVariable>(
+export function readEnv<Name extends string>(
   ...names: Name[]
 ): Record<Name, string> {
-  if (existsSync(envFile)) process.loadEnvFile(envFile);
+  loadEnvFile();
   const missing = names.filter((name) => !process.env[name]);
   if (missing.length > 0) {
     const plural = missing.length > 1;

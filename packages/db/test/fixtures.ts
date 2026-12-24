@@ -1,13 +1,14 @@
 import {
   commodities,
   investments,
+  milestones,
   monitoringReports,
   organisations,
   repayments,
   transactions,
   user,
 } from "../src/schema/index.js";
-import type { TestDatabase } from "./database.js";
+import type { TestDatabase } from "../src/testing.js";
 
 export const ANALYST_ID = "analyst";
 export const VERIFIER_ID = "verifier";
@@ -92,6 +93,16 @@ export async function seedAlpha(db: TestDatabase) {
     })
     .returning();
 
+  const [milestone] = await db
+    .insert(milestones)
+    .values({
+      transactionId: transaction!.id,
+      title: "First 50 tonnes in store",
+      dueOn: "2026-03-31",
+      position: 1,
+    })
+    .returning();
+
   const [report] = await db
     .insert(monitoringReports)
     .values({
@@ -106,6 +117,7 @@ export async function seedAlpha(db: TestDatabase) {
     investee: investee!,
     transaction: transaction!,
     investment: investment!,
+    milestone: milestone!,
     report: report!,
   };
 }
@@ -143,5 +155,43 @@ export function publishedVersion(reportId: string, version: number) {
     verifierId: VERIFIER_ID,
     verifiedAt: new Date("2026-03-12T10:00:00Z"),
     publishedAt: new Date("2026-03-12T11:00:00Z"),
+  };
+}
+
+export function draftVersion(reportId: string) {
+  return {
+    reportId,
+    version: 1,
+    findings: "80 tonnes procured and stored",
+    procuredVolumeKg: 80_000,
+    soldVolumeKg: 0,
+    authorId: ANALYST_ID,
+  };
+}
+
+export function warehousePhoto(reportVersionId: string) {
+  return {
+    reportVersionId,
+    fileName: "warehouse.jpg",
+    contentType: "image/jpeg",
+    sizeBytes: 524_288,
+    storageKey: `evidence/${reportVersionId}/warehouse.jpg`,
+    sha256: "a".repeat(64),
+    uploadedBy: ANALYST_ID,
+  };
+}
+
+// Alpha's 20 percent shortfall, with the inputs the rule was given.
+export function alphaShortfall(transactionId: string) {
+  return {
+    transactionId,
+    kind: "procurement_shortfall" as const,
+    severity: "warning" as const,
+    details: {
+      kind: "procurement_shortfall" as const,
+      plannedVolumeKg: 100_000,
+      procuredVolumeKg: 80_000,
+      thresholdBps: 1_000,
+    },
   };
 }

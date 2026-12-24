@@ -8,6 +8,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "scripts": {
@@ -16,10 +20,12 @@
     "typecheck": "tsc --noEmit",
     "test:int": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node dist/migrate.js"
+    "db:migrate": "node dist/migrate.js",
+    "db:seed": "node dist/seed.js"
   },
   "dependencies": {
     "@prudent/domain": "workspace:*",
+    "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",
     "pg": "^8.23.1"
   },

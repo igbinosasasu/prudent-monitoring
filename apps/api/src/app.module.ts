@@ -1,7 +1,23 @@
-import { Module } from "@nestjs/common";
+import { Module, type DynamicModule } from "@nestjs/common";
+import type { AppConfig } from "./config";
+import { CoreModule } from "./core.module";
 import { HealthModule } from "./health/health.module";
+import { MeModule } from "./me/me.module";
+import { TransactionsModule } from "./transactions/transactions.module";
 
-@Module({
-  imports: [HealthModule],
-})
-export class AppModule {}
+@Module({})
+export class AppModule {
+  // The configuration is passed in rather than read here, so main.ts can fail
+  // fast on a bad .env and Nestia can build the app without one.
+  static forRoot(config: AppConfig): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        CoreModule.forRoot(config),
+        HealthModule,
+        MeModule,
+        TransactionsModule,
+      ],
+    };
+  }
+}

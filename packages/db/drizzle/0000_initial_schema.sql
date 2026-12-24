@@ -213,11 +213,12 @@ CREATE TABLE "risk_alerts" (
 	"kind" "risk_alert_kind" NOT NULL,
 	"severity" "risk_alert_severity" NOT NULL,
 	"status" "risk_alert_status" DEFAULT 'open' NOT NULL,
-	"details" text NOT NULL,
+	"details" jsonb NOT NULL,
 	"report_version_id" uuid,
 	"opened_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"resolved_at" timestamp with time zone,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "risk_alerts_details_match_kind" CHECK ("risk_alerts"."details" ->> 'kind' = "risk_alerts"."kind"::text),
 	CONSTRAINT "risk_alerts_resolved_at_matches_status" CHECK (("risk_alerts"."status" = 'resolved') = ("risk_alerts"."resolved_at" is not null))
 );
 --> statement-breakpoint

@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "bootstrap": "(cp -n .env.example .env || true) && pnpm db:migrate",
+    "bootstrap": "(cp -n .env.example .env || true) && pnpm db:migrate && pnpm db:seed",
     "dev": "turbo dev",
     "build": "turbo build",
     "lint": "turbo lint",
@@ -14,7 +14,8 @@
     "format:check": "prettier --check . --ignore-path .gitignore --ignore-path .prettierignore --ignore-path .git/info/exclude",
     "generate:api": "turbo run generate:api",
     "db:generate": "pnpm --filter @prudent/db run db:generate",
-    "db:migrate": "turbo run db:migrate"
+    "db:migrate": "turbo run db:migrate",
+    "db:seed": "turbo run db:seed"
   },
   "devDependencies": {
     "@prudent/config": "workspace:*",

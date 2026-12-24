@@ -7,7 +7,11 @@
     "API_URL",
     "VERCEL",
     "DATABASE_URL",
-    "TEST_DATABASE_URL"
+    "TEST_DATABASE_URL",
+    "WEB_ORIGIN",
+    "BETTER_AUTH_SECRET",
+    "CLIENT_IP_HEADER",
+    "SEED_PASSWORD"
   ],
   "tasks": {
     "build": {
@@ -39,6 +43,17 @@
     },
     "db:migrate": {
       "dependsOn": ["build"],
+      "cache": false
+    },
+    "db:seed": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
+    "@prudent/api#test": {
+      "dependsOn": ["^build", "build"]
+    },
+    "@prudent/api#test:int": {
+      "dependsOn": ["^build", "build", "@prudent/db#test:int"],
       "cache": false
     }
   }

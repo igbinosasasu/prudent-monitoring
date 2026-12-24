@@ -1,8 +1,10 @@
+import type { RiskAlertDetails } from "@prudent/domain";
 import { sql } from "drizzle-orm";
 import {
   check,
   date,
   index,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -31,7 +33,7 @@ export const riskAlerts = pgTable(
     kind: riskAlertKind().notNull(),
     severity: riskAlertSeverity().notNull(),
     status: riskAlertStatus().notNull().default("open"),
-    details: text().notNull(),
+    details: jsonb().$type<RiskAlertDetails>().notNull(),
     reportVersionId: uuid().references(() => reportVersions.id, {
       onDelete: "restrict",
     }),
@@ -47,6 +49,12 @@ export const riskAlerts = pgTable(
       .on(t.transactionId, t.kind)
       .where(sql`${t.status} = 'open'`),
     index("risk_alerts_transaction_id_idx").on(t.transactionId),
+    // The details carry their own kind so TypeScript can narrow them; this
+    // keeps that copy equal to the column the partial index uses.
+    check(
+      "risk_alerts_details_match_kind",
+      sql`${t.details} ->> 'kind' = ${t.kind}::text`,
+    ),
     check(
       "risk_alerts_resolved_at_matches_status",
       sql`(${t.status} = 'resolved') = (${t.resolvedAt} is not null)`,

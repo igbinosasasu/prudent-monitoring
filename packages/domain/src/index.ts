@@ -23,7 +23,11 @@ export {
   type PublishedReport,
   type ReportStatus,
 } from "./reports.js";
-export { RISK_ALERT_KINDS, type RiskAlertKind } from "./risk-alerts.js";
+export {
+  RISK_ALERT_KINDS,
+  type RiskAlertDetails,
+  type RiskAlertKind,
+} from "./risk-alerts.js";
 export {
   breakEvenPriceKoboPerTonne,
   stockCover,

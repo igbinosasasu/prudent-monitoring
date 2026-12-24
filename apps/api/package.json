@@ -10,14 +10,19 @@
     "generate:api": "nestia all",
     "lint": "eslint src test",
     "typecheck": "tsc --noEmit",
-    "test": "jest",
-    "test:int": "jest --config ./test/jest-int.config.js --runInBand"
+    "test": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.mts"
   },
   "dependencies": {
     "@nestia/core": "11.3.4",
     "@nestjs/common": "11.2.15",
     "@nestjs/core": "11.2.15",
     "@nestjs/platform-express": "11.2.15",
+    "@prudent/db": "workspace:*",
+    "@prudent/domain": "workspace:*",
+    "better-auth": "1.7.32",
+    "drizzle-orm": "0.45.4",
+    "helmet": "^9.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "typia": "12.2.0"
@@ -26,17 +31,15 @@
     "@nestia/sdk": "11.3.4",
     "@nestjs/cli": "^11.0.24",
     "@nestjs/schematics": "^11.1.0",
-    "@nestjs/testing": "11.2.15",
     "@prudent/config": "workspace:*",
-    "@types/jest": "^30.0.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
     "@types/supertest": "^6.0.3",
     "eslint": "^9.39.5",
-    "jest": "^30.5.2",
     "nestia": "11.3.4",
     "supertest": "^7.3.2",
-    "ts-jest": "^29.4.15",
     "ts-patch": "3.3.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
   }
 }

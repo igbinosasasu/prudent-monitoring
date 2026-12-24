@@ -1,0 +1,126 @@
+"use client";
+
+import { Button } from "@prudent/ui/components/button";
+import { Card } from "@prudent/ui/components/card";
+import { TextField } from "@prudent/ui/components/text-field";
+import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { signIn } from "@/features/session/auth-requests";
+
+// Demo accounts for reviewers. Choosing one fills in the email only; the
+// password is shared separately with the test credentials.
+const DEMO_ACCOUNTS = [
+  { label: "Prudent analyst", email: "analyst@prudent.example" },
+  { label: "Prudent verifier", email: "verifier@prudent.example" },
+  { label: "Second verifier", email: "second.verifier@prudent.example" },
+  { label: "Investor A", email: "investor.a@capital.example" },
+  { label: "Investor B", email: "investor.b@capital.example" },
+  { label: "Alpha Commodities", email: "alpha@commodities.example" },
+  { label: "Horizon Trading", email: "horizon@trading.example" },
+  { label: "Meridian Minerals", email: "meridian@minerals.example" },
+] as const;
+
+export function LoginForm() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    try {
+      const result = await signIn(email, password);
+      if (result.ok) {
+        router.replace("/");
+        router.refresh();
+        return;
+      }
+      setError(result.message);
+      setPassword("");
+    } catch {
+      setError("Prudent could not be reached. Check your connection.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-4 py-12">
+      <div className="flex items-center justify-between">
+        <span className="text-section-title">Prudent</span>
+        <ThemeSwitch />
+      </div>
+
+      <Card>
+        <form
+          className="flex flex-col gap-5"
+          onSubmit={handleSubmit}
+          noValidate
+        >
+          <div className="flex flex-col gap-1">
+            <h1 className="text-page-title">Sign in</h1>
+            <p className="text-body text-muted-foreground">
+              Transaction monitoring for Prudent, its investors and investees.
+            </p>
+          </div>
+          <TextField
+            label="Email"
+            type="email"
+            name="email"
+            autoComplete="username"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+          <TextField
+            label="Password"
+            type="password"
+            name="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            error={error ?? undefined}
+          />
+          <Button
+            type="submit"
+            disabled={submitting || email === "" || password === ""}
+          >
+            {submitting ? "Signing in" : "Sign in"}
+          </Button>
+        </form>
+      </Card>
+
+      <section className="flex flex-col gap-3" aria-labelledby="demo-accounts">
+        <div className="flex flex-col gap-1">
+          <h2 id="demo-accounts" className="text-label">
+            Demo accounts
+          </h2>
+          <p className="text-caption text-muted-foreground">
+            Choose one to fill in its email, then enter the demo password.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {DEMO_ACCOUNTS.map((account) => (
+            <Button
+              key={account.email}
+              type="button"
+              variant="secondary"
+              aria-pressed={email === account.email}
+              onClick={() => {
+                setEmail(account.email);
+                setError(null);
+              }}
+            >
+              {account.label}
+            </Button>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}

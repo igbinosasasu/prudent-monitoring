@@ -1,2 +1,7 @@
-export { createDatabase, type Database } from "./client.js";
+export {
+  createDatabase,
+  type Database,
+  type DatabaseExecutor,
+} from "./client.js";
+export { readEnv } from "./env.js";
 export * from "./schema/index.js";

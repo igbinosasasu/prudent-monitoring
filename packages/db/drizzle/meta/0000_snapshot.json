@@ -1,5 +1,5 @@
 {
-  "id": "87bc14f9-a3b7-4f7c-be9e-109d37a2e1d4",
+  "id": "b4f5861a-26be-41ee-b192-5e2f4a83367d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1506,7 +1506,7 @@
         },
         "details": {
           "name": "details",
-          "type": "text",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
@@ -1600,6 +1600,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "risk_alerts_details_match_kind": {
+          "name": "risk_alerts_details_match_kind",
+          "value": "\"risk_alerts\".\"details\" ->> 'kind' = \"risk_alerts\".\"kind\"::text"
+        },
         "risk_alerts_resolved_at_matches_status": {
           "name": "risk_alerts_resolved_at_matches_status",
           "value": "(\"risk_alerts\".\"status\" = 'resolved') = (\"risk_alerts\".\"resolved_at\" is not null)"

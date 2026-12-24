@@ -1,8 +1,14 @@
 import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { DatabaseError, Pool, type PoolClient } from "pg";
-import { readEnv } from "../src/env.js";
-import * as schema from "../src/schema/index.js";
+import { readEnv } from "./env.js";
+import { runMigrations } from "./migrations.js";
+import * as schema from "./schema/index.js";
+
+export { seed } from "./seed.js";
+
+// Shared by the database tests and the API tests, so both use one guard and
+// one way to rebuild the database. Never imported by application code.
 
 const TEST_DATABASE_NAME = "prudent_test";
 
@@ -17,6 +23,21 @@ export function testDatabaseUrl(): string {
     );
   }
   return TEST_DATABASE_URL;
+}
+
+// Starting from an empty schema each run proves the migrations build the
+// whole database, not just the latest step.
+export async function rebuildTestDatabase(): Promise<void> {
+  const url = testDatabaseUrl();
+  const pool = new Pool({ connectionString: url });
+  try {
+    await pool.query(
+      "drop schema if exists drizzle cascade; drop schema if exists public cascade; create schema public;",
+    );
+  } finally {
+    await pool.end();
+  }
+  await runMigrations(url);
 }
 
 export function openTestPool(): Pool {

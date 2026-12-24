@@ -2,7 +2,9 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   auditEvents,
+  evidence,
   repayments,
+  reportMilestones,
   reportVersions,
   riskAlerts,
   transactions,
@@ -13,13 +15,17 @@ import {
   openTestPool,
   refusal,
   testDatabaseUrl,
-} from "./database.js";
+} from "../src/testing.js";
 import {
+  alphaShortfall,
   ANALYST_ID,
+  draftVersion,
   millionNaira,
   publishedVersion,
   recordRepayment,
   seedAlpha,
+  VERIFIER_ID,
+  warehousePhoto,
 } from "./fixtures.js";
 
 const pool = openTestPool();
@@ -246,18 +252,38 @@ describe("report versions", () => {
 });
 
 describe("risk alerts", () => {
-  rolledBack("refuses a second open alert of the same kind", async (db) => {
+  rolledBack("keeps the inputs that caused the alert", async (db) => {
     const { transaction } = await seedAlpha(db);
-    const shortfall = {
-      transactionId: transaction.id,
-      kind: "procurement_shortfall" as const,
-      severity: "warning" as const,
-      details: "Procured 80 of 100 tonnes",
-    };
-    await db.insert(riskAlerts).values(shortfall);
+    const [alert] = await db
+      .insert(riskAlerts)
+      .values(alphaShortfall(transaction.id))
+      .returning();
+
+    expect(alert!.details).toEqual({
+      kind: "procurement_shortfall",
+      plannedVolumeKg: 100_000,
+      procuredVolumeKg: 80_000,
+      thresholdBps: 1_000,
+    });
+  });
+
+  rolledBack("refuses details written for another kind", async (db) => {
+    const { transaction } = await seedAlpha(db);
 
     const error = await refusal(db, () =>
-      db.insert(riskAlerts).values(shortfall),
+      db
+        .insert(riskAlerts)
+        .values({ ...alphaShortfall(transaction.id), kind: "low_stock_cover" }),
+    );
+    expect(error.constraint).toBe("risk_alerts_details_match_kind");
+  });
+
+  rolledBack("refuses a second open alert of the same kind", async (db) => {
+    const { transaction } = await seedAlpha(db);
+    await db.insert(riskAlerts).values(alphaShortfall(transaction.id));
+
+    const error = await refusal(db, () =>
+      db.insert(riskAlerts).values(alphaShortfall(transaction.id)),
     );
     expect(error.constraint).toBe("risk_alerts_one_open_per_kind");
   });
@@ -266,16 +292,150 @@ describe("risk alerts", () => {
     "accepts a new open alert once the old one is resolved",
     async (db) => {
       const { transaction } = await seedAlpha(db);
-      const shortfall = {
-        transactionId: transaction.id,
-        kind: "procurement_shortfall" as const,
-        severity: "warning" as const,
-        details: "Procured 80 of 100 tonnes",
-      };
+      await db.insert(riskAlerts).values({
+        ...alphaShortfall(transaction.id),
+        status: "resolved",
+        resolvedAt: new Date(),
+      });
+      await db.insert(riskAlerts).values(alphaShortfall(transaction.id));
+    },
+  );
+});
+
+describe("submitted reports", () => {
+  rolledBack(
+    "refuses to change the findings of a version in review",
+    async (db) => {
+      const { report } = await seedAlpha(db);
+      const [version] = await db
+        .insert(reportVersions)
+        .values({ ...draftVersion(report.id), status: "in_review" })
+        .returning();
+
+      const error = await refusal(db, () =>
+        db
+          .update(reportVersions)
+          .set({ findings: "Rewritten after submission" })
+          .where(eq(reportVersions.id, version!.id)),
+      );
+      expect(error.message).toBe(
+        "Report version is in_review: its content can change only while it is a draft",
+      );
+    },
+  );
+
+  rolledBack("refuses to change or delete a published version", async (db) => {
+    const { report } = await seedAlpha(db);
+    const [version] = await db
+      .insert(reportVersions)
+      .values(publishedVersion(report.id, 1))
+      .returning();
+
+    const change = await refusal(db, () =>
+      db
+        .update(reportVersions)
+        .set({ procuredVolumeKg: 100_000 })
+        .where(eq(reportVersions.id, version!.id)),
+    );
+    expect(change.message).toBe(
+      "Report version is published: its content can change only while it is a draft",
+    );
+
+    const remove = await refusal(db, () =>
+      db.delete(reportVersions).where(eq(reportVersions.id, version!.id)),
+    );
+    expect(remove.message).toBe(
+      "Report version is published: only a draft can be deleted",
+    );
+  });
+
+  rolledBack("refuses new evidence on a published version", async (db) => {
+    const { report } = await seedAlpha(db);
+    const [version] = await db
+      .insert(reportVersions)
+      .values(publishedVersion(report.id, 1))
+      .returning();
+
+    const error = await refusal(db, () =>
+      db.insert(evidence).values(warehousePhoto(version!.id)),
+    );
+    expect(error.message).toBe(
+      "Report version is published: its evidence and milestones can change only while it is a draft",
+    );
+  });
+
+  rolledBack(
+    "refuses to record a milestone on a version in review",
+    async (db) => {
+      const { report, milestone } = await seedAlpha(db);
+      const [version] = await db
+        .insert(reportVersions)
+        .values({ ...draftVersion(report.id), status: "in_review" })
+        .returning();
+
+      const error = await refusal(db, () =>
+        db.insert(reportMilestones).values({
+          reportVersionId: version!.id,
+          milestoneId: milestone.id,
+          completedOn: "2026-03-10",
+        }),
+      );
+      expect(error.message).toBe(
+        "Report version is in_review: its evidence and milestones can change only while it is a draft",
+      );
+    },
+  );
+
+  rolledBack("still allows verify, publish and supersede", async (db) => {
+    const { report } = await seedAlpha(db);
+    const [version] = await db
+      .insert(reportVersions)
+      .values({ ...draftVersion(report.id), status: "in_review" })
+      .returning();
+    const byId = eq(reportVersions.id, version!.id);
+
+    await db
+      .update(reportVersions)
+      .set({
+        status: "verified",
+        verifierId: VERIFIER_ID,
+        verifiedAt: new Date(),
+      })
+      .where(byId);
+    await db
+      .update(reportVersions)
+      .set({ status: "published", publishedAt: new Date() })
+      .where(byId);
+    await db.update(reportVersions).set({ status: "superseded" }).where(byId);
+
+    const [row] = await db.select().from(reportVersions).where(byId);
+    expect(row!.status).toBe("superseded");
+  });
+
+  rolledBack(
+    "allows edits again after a version is sent back to draft",
+    async (db) => {
+      const { report } = await seedAlpha(db);
+      const [version] = await db
+        .insert(reportVersions)
+        .values({ ...draftVersion(report.id), status: "in_review" })
+        .returning();
+      const byId = eq(reportVersions.id, version!.id);
+
+      await db.update(reportVersions).set({ status: "draft" }).where(byId);
       await db
-        .insert(riskAlerts)
-        .values({ ...shortfall, status: "resolved", resolvedAt: new Date() });
-      await db.insert(riskAlerts).values(shortfall);
+        .update(reportVersions)
+        .set({ findings: "Recounted: 78 tonnes in store" })
+        .where(byId);
+      const [photo] = await db
+        .insert(evidence)
+        .values(warehousePhoto(version!.id))
+        .returning();
+      await db.delete(evidence).where(eq(evidence.id, photo!.id));
+      await db.delete(reportVersions).where(byId);
+
+      const remaining = await db.select().from(reportVersions).where(byId);
+      expect(remaining).toEqual([]);
     },
   );
 });

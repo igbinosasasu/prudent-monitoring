@@ -1,0 +1,74 @@
+import {
+  Catch,
+  HttpException,
+  Logger,
+  type ArgumentsHost,
+  type ExceptionFilter,
+} from "@nestjs/common";
+import type { Response } from "express";
+import { sendError } from "./error-body";
+
+const UNEXPECTED =
+  "Something went wrong on our side. Try again, and tell Prudent if it keeps happening.";
+
+// Every error leaves through here. Known errors keep their status and the
+// message written for the user; anything else becomes a plain 500, logged in
+// full on the server but never sent: no SQL, no stack, nothing that would
+// reveal whether a hidden record exists.
+@Catch()
+export class ErrorFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ErrorFilter.name);
+
+  catch(exception: unknown, host: ArgumentsHost): void {
+    const response = host.switchToHttp().getResponse<Response>();
+    if (exception instanceof HttpException) {
+      sendError(response, exception.getStatus(), messageOf(exception));
+      return;
+    }
+    const bodyProblem = bodyParserProblem(exception);
+    if (bodyProblem) {
+      sendError(response, bodyProblem.status, bodyProblem.message);
+      return;
+    }
+    this.logger.error(
+      exception instanceof Error ? exception.stack : String(exception),
+    );
+    sendError(response, 500, UNEXPECTED);
+  }
+}
+
+function messageOf(exception: HttpException): string {
+  const body = exception.getResponse();
+  if (typeof body === "string") return body;
+  if (typeof body === "object" && body !== null && "message" in body) {
+    const { message } = body;
+    if (typeof message === "string") return message;
+    if (Array.isArray(message)) return message.join(". ");
+  }
+  return exception.message;
+}
+
+// The JSON parser runs before Nest and throws plain errors that carry an HTTP
+// status, such as 413 for a body over the limit. Those are the caller's
+// mistake, not ours, so they keep their status with a message of our own.
+function bodyParserProblem(
+  exception: unknown,
+): { status: number; message: string } | null {
+  if (
+    !(exception instanceof Error) ||
+    !("status" in exception) ||
+    typeof exception.status !== "number"
+  ) {
+    return null;
+  }
+  switch (exception.status) {
+    case 413:
+      return { status: 413, message: "The request body is too large." };
+    case 400:
+      return { status: 400, message: "The request body is not valid JSON." };
+    case 415:
+      return { status: 415, message: "The request body must be UTF-8 JSON." };
+    default:
+      return null;
+  }
+}
