@@ -1,0 +1,39 @@
+name: CI
+
+on: push
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generated client matches the controllers
+        run: |
+          pnpm generate:api
+          generated=packages/api-client/src/generated
+          changes="$(git diff --name-only -- "$generated"; git ls-files --others --exclude-standard -- "$generated")"
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::The generated client is out of date. Run pnpm generate:api and commit the result."
+            exit 1
+          fi
+
+      - run: pnpm format:check
+
+      - run: pnpm lint
+
+      - run: pnpm typecheck
+
+      - run: pnpm build
+
+      - run: pnpm test

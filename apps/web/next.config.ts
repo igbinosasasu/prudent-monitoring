@@ -1,0 +1,26 @@
+import type { NextConfig } from "next";
+
+// Rewrites are resolved during the build and baked into the output, so a Vercel
+// build without API_URL would ship a site that sends every API call to localhost.
+if (process.env.VERCEL && !process.env.API_URL) {
+  throw new Error(
+    "API_URL is not set. Add the Railway API address to the Vercel project's environment variables and redeploy.",
+  );
+}
+
+const apiUrl = process.env.API_URL ?? "http://localhost:3001";
+
+const nextConfig: NextConfig = {
+  transpilePackages: ["@prudent/ui", "@prudent/api-client"],
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
+  // The browser must reach the API on this origin so the session cookie stays
+  // first-party. The API's global prefix is also "api", so the path passes through.
+  async rewrites() {
+    return [{ source: "/api/:path*", destination: `${apiUrl}/api/:path*` }];
+  },
+};
+
+export default nextConfig;

@@ -1,0 +1,39 @@
+{
+  "name": "prudent-monitoring",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "bootstrap": "cp -n .env.example .env || true",
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "test": "turbo test",
+    "test:int": "turbo test:int",
+    "format": "prettier --write . --ignore-path .gitignore --ignore-path .prettierignore --ignore-path .git/info/exclude",
+    "format:check": "prettier --check . --ignore-path .gitignore --ignore-path .prettierignore --ignore-path .git/info/exclude",
+    "generate:api": "pnpm --filter @prudent/api run generate:api"
+  },
+  "devDependencies": {
+    "@prudent/config": "workspace:*",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.0",
+    "turbo": "2.11.17",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22"
+  },
+  "pnpm": {
+    "overrides": {
+      "drizzle-orm": "0.45.4",
+      "typia": "12.2.0",
+      "@typia/core": "12.2.0",
+      "@typia/interface": "12.2.0",
+      "@typia/utils": "12.2.0",
+      "@typia/transform": "12.2.0",
+      "typescript": "5.9.3"
+    }
+  }
+}

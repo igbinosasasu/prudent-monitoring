@@ -1,0 +1,9 @@
+{
+  "extends": "@prudent/config/typescript/nestjs.json",
+  "compilerOptions": {
+    "baseUrl": "./",
+    "outDir": "./dist"
+  },
+  "include": ["src", "test", "nestia.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

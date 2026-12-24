@@ -1,0 +1,18 @@
+{
+  // ts-jest switches to ts.transpileModule when isolatedModules is on, and a lone
+  // file has no type checker, so @nestia/core's transformer cannot read the return
+  // type of a @TypedRoute method and throws. A full program is needed here.
+  // Declaration emit is off because it runs the same transformer a second time,
+  // against synthetic symbols, which fails for the same reason.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "resolvePackageJsonExports": false,
+    "ignoreDeprecations": "5.0",
+    "isolatedModules": false,
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["../src", "../test"]
+}

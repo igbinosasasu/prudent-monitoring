@@ -1,0 +1,10 @@
+{
+  "extends": "@prudent/config/typescript/react-library.json",
+  "compilerOptions": {
+    "paths": {
+      "@prudent/ui/*": ["./src/*"]
+    }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

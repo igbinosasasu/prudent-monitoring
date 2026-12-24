@@ -1,0 +1,25 @@
+{
+  "name": "@prudent/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./connection": "./src/connection.ts",
+    "./generated/*": "./src/generated/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint src --ignore-pattern src/generated",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nestia/fetcher": "11.3.4",
+    "typia": "12.2.0"
+  },
+  "devDependencies": {
+    "@prudent/config": "workspace:*",
+    "@types/node": "^24.19.5",
+    "eslint": "^9.39.5",
+    "typescript": "5.9.3"
+  }
+}
