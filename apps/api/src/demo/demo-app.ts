@@ -8,7 +8,11 @@ export async function runDemoSeed(): Promise<void> {
   const config = loadConfig();
   const app = await NestFactory.createApplicationContext(
     // No timer: the seed evaluates risks as each step happens.
-    AppModule.forRoot({ ...config, riskCheckIntervalMs: null }),
+    AppModule.forRoot({
+      ...config,
+      riskCheckIntervalMs: null,
+      marketRefreshIntervalMs: null,
+    }),
     { logger: ["error", "warn"] },
   );
   try {

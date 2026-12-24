@@ -10,6 +10,8 @@ import type { Primitive } from "typia";
 
 import type { Commodity } from "../../../../../../../apps/api/src/commodities/commodity.types";
 
+export * as prices from "./prices/index";
+
 /**
  * @controller CommoditiesController.list
  * @path GET /api/commodities

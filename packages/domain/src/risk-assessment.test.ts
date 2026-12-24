@@ -1,3 +1,4 @@
+import type { PriceUsed } from "./risk-alerts.js";
 import { describe, expect, it } from "vitest";
 import {
   alertSeverity,
@@ -38,24 +39,31 @@ describe("riskBreaches", () => {
     expect(riskBreaches({ ...alpha, report: null })).toEqual([]);
   });
 
-  it("finds low cover only when a price is known", () => {
+  it("finds low cover only when a price is known, keeping the price used", () => {
+    const price: PriceUsed = {
+      koboPerTonne: 900_000_00,
+      amountMinor: 659_34,
+      currency: "USD",
+      observedOn: "2027-03-31",
+      sourceName: "IMF",
+      origin: "live",
+      rate: {
+        nairaPerUnit: "1365",
+        observedOn: "2027-04-02",
+        sourceName: "ExchangeRate-API",
+      },
+    };
     const priced = {
       ...alpha,
       report: { procuredVolumeKg: 95_000, soldVolumeKg: 15_000 },
-      price: {
-        koboPerTonne: 900_000_00,
-        observedOn: "2027-03-31",
-        sourceName: "Kano market",
-      },
+      price,
     };
     expect(riskBreaches(priced)).toEqual([
       {
         kind: "low_stock_cover",
         unsoldVolumeKg: 80_000,
-        priceKoboPerTonne: 900_000_00,
         outstandingPrincipalKobo: 80_000_000_00,
-        priceObservedOn: "2027-03-31",
-        priceSourceName: "Kano market",
+        price,
       },
     ]);
     expect(
@@ -111,10 +119,16 @@ describe("alertSeverity", () => {
       alertSeverity({
         kind: "low_stock_cover",
         unsoldVolumeKg: 1,
-        priceKoboPerTonne: 1,
         outstandingPrincipalKobo: 1,
-        priceObservedOn: "2027-01-01",
-        priceSourceName: "x",
+        price: {
+          koboPerTonne: 1,
+          amountMinor: 1,
+          currency: "NGN",
+          observedOn: "2027-01-01",
+          sourceName: "x",
+          origin: "recorded",
+          rate: null,
+        },
       }),
     ).toBe("critical");
     expect(

@@ -110,6 +110,7 @@ export class PortfolioService {
     const rows = await this.portfolio.activity(this.connection.db, {
       transactionId: query.transactionId,
       limit: query.limit ?? 200,
+      withoutSessions: query.withoutSessions ?? false,
     });
     return rows.map((row) => ({
       id: row.id,

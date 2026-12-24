@@ -53,6 +53,9 @@ importers:
       '@prudent/domain':
         specifier: workspace:*
         version: link:../../packages/domain
+      '@prudent/market-data':
+        specifier: workspace:*
+        version: link:../../packages/market-data
       '@prudent/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -270,6 +273,28 @@ importers:
       '@vitest/coverage-v8':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
+      eslint:
+        specifier: ^9.39.5
+        version: 9.39.5(jiti@2.7.0)
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@24.19.5)(@vitest/coverage-v8@5.1.2)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16))
+
+  packages/market-data:
+    dependencies:
+      '@prudent/domain':
+        specifier: workspace:*
+        version: link:../domain
+    devDependencies:
+      '@prudent/config':
+        specifier: workspace:*
+        version: link:../config
+      '@types/node':
+        specifier: ^24.19.5
+        version: 24.19.5
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(jiti@2.7.0)

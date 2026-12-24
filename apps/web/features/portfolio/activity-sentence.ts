@@ -72,6 +72,8 @@ export function activitySentence(entry: ActivityEntry): string {
       return `${who} added an organisation.`;
     case "organisation.updated":
       return `${who} updated an organisation's details.`;
+    case "market_price.recorded":
+      return `${who} recorded a ${text(details, "commodity") ?? "commodity"} price of ${amount(details, "koboPerTonne")} per tonne from ${text(details, "sourceName") ?? "a named source"}.`;
     case "auth.signed_in":
       return `${who} signed in.`;
     case "auth.signed_out":

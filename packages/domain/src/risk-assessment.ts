@@ -3,7 +3,7 @@ import {
   procurementShortfallAlertFires,
   unsoldVolumeKg,
 } from "./procurement.js";
-import type { RiskAlertDetails } from "./risk-alerts.js";
+import type { PriceUsed, RiskAlertDetails } from "./risk-alerts.js";
 import { stockCover } from "./stock-cover.js";
 import { toBig } from "./whole-numbers.js";
 
@@ -14,12 +14,8 @@ export interface RiskInput {
   thresholdBps: number;
   /** The current published report by visit date, or null if none. */
   report: { procuredVolumeKg: number; soldVolumeKg: number } | null;
-  /** The latest stored price in naira, or null if none is stored. */
-  price: {
-    koboPerTonne: number;
-    observedOn: string;
-    sourceName: string;
-  } | null;
+  /** The current price in naira, or null if none can be worked out. */
+  price: PriceUsed | null;
   outstandingPrincipalKobo: number;
   milestones: readonly {
     id: string;
@@ -68,10 +64,8 @@ export function riskBreaches(input: RiskInput): RiskAlertDetails[] {
       breaches.push({
         kind: "low_stock_cover",
         unsoldVolumeKg: unsold,
-        priceKoboPerTonne: price.koboPerTonne,
         outstandingPrincipalKobo: input.outstandingPrincipalKobo,
-        priceObservedOn: price.observedOn,
-        priceSourceName: price.sourceName,
+        price,
       });
     }
   }

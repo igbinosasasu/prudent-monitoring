@@ -1,4 +1,5 @@
 import type { tags } from "typia";
+import type { CurrentPrice } from "../market/market.types";
 
 export type AlertKind =
   "procurement_shortfall" | "low_stock_cover" | "milestone_overdue";
@@ -17,12 +18,6 @@ export type CoverView =
         "no_published_report" | "nothing_outstanding" | "all_sold" | "no_price";
     };
 
-export interface PriceView {
-  koboPerTonne: number;
-  observedOn: string;
-  sourceName: string;
-}
-
 /** What the current published report says, measured against the plan. */
 export interface MonitoringFigures {
   /** The report with the latest visit date; null before the first is published. */
@@ -34,7 +29,8 @@ export interface MonitoringFigures {
   shortfallBps: number | null;
   shortfallThresholdBps: number;
   cover: CoverView;
-  price: PriceView | null;
+  /** The current price, with its source and age; null when none can be worked out. */
+  price: CurrentPrice | null;
 }
 
 export interface MilestoneProgress {
@@ -57,9 +53,7 @@ export type AlertFigures =
   | {
       kind: "low_stock_cover";
       unsoldVolumeKg: number;
-      priceKoboPerTonne: number;
-      priceObservedOn: string;
-      priceSourceName: string;
+      price: PriceUsedView;
       coverHundredths: number;
       /**
        * Left out for an investor: with the cover it would reveal what the
@@ -73,6 +67,18 @@ export type AlertFigures =
       title: string;
       dueOn: string;
     };
+
+/** The price an alert's rule used, kept so the figure can be checked later. */
+export interface PriceUsedView {
+  koboPerTonne: number;
+  amountMinor: number;
+  currency: string;
+  /** YYYY-MM-DD */
+  observedOn: string;
+  sourceName: string;
+  origin: "live" | "recorded" | "simulated";
+  rate: { nairaPerUnit: string; observedOn: string; sourceName: string } | null;
+}
 
 export interface Breach {
   severity: AlertSeverity;

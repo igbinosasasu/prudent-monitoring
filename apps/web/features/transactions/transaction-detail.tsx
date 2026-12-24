@@ -162,8 +162,8 @@ export function TransactionDetail({
           label="Stock cover"
           figure={<CoverMeter cover={coverReading(monitoring.cover)} />}
           context={
-            monitoring.cover.known
-              ? "Unsold stock at market price against what is owed"
+            monitoring.cover.known && monitoring.price
+              ? `Unsold stock at the ${formatDate(monitoring.price.observedOn)} price against what is owed${monitoring.price.outOfDate ? "; that price is out of date" : ""}`
               : null
           }
         />

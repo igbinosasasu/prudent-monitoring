@@ -7,13 +7,13 @@ import {
   user,
   type DatabaseExecutor,
 } from "@prudent/db";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, notLike } from "drizzle-orm";
 
 @Injectable()
 export class PortfolioRepository {
   activity(
     executor: DatabaseExecutor,
-    filter: { transactionId?: string; limit: number },
+    filter: { transactionId?: string; limit: number; withoutSessions: boolean },
   ) {
     return executor
       .select({
@@ -30,9 +30,15 @@ export class PortfolioRepository {
       .leftJoin(user, eq(user.id, auditEvents.actorId))
       .leftJoin(transactions, eq(transactions.id, auditEvents.transactionId))
       .where(
-        filter.transactionId
-          ? eq(auditEvents.transactionId, filter.transactionId)
-          : undefined,
+        and(
+          filter.transactionId
+            ? eq(auditEvents.transactionId, filter.transactionId)
+            : undefined,
+          // auth.signed_in and auth.signed_out
+          filter.withoutSessions
+            ? notLike(auditEvents.action, "auth.%")
+            : undefined,
+        ),
       )
       .orderBy(desc(auditEvents.createdAt))
       .limit(filter.limit);

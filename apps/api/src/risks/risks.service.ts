@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from "@nestjs/common";
 import type { DatabaseExecutor } from "@prudent/db";
@@ -22,6 +23,7 @@ import {
   type RiskAlertDetails,
 } from "@prudent/domain";
 import type { AccessScope } from "../access/access-scope";
+import { PriceReader, priceUsed } from "../market/price-reader";
 import type { PrudentScope } from "../access/access.decorators";
 import { InvalidFieldsException } from "../http/invalid-fields";
 import { AuditService } from "../audit/audit.service";
@@ -52,11 +54,40 @@ interface Assessment {
 
 @Injectable()
 export class RisksService {
+  private readonly logger = new Logger(RisksService.name);
+
   constructor(
     private readonly connection: DatabaseConnection,
     private readonly risks: RisksRepository,
     private readonly audit: AuditService,
+    private readonly prices: PriceReader,
   ) {}
+
+  /**
+   * Evaluates every active transaction, or only those in the given
+   * commodities, each in its own database transaction, so one failure is
+   * logged and the rest still run.
+   */
+  async evaluateActive(
+    executor: DatabaseExecutor,
+    commodityIds?: readonly string[],
+  ): Promise<{ checked: number; failed: number }> {
+    const active = await this.risks.activeTransactions(executor, commodityIds);
+    let failed = 0;
+    for (const transaction of active) {
+      try {
+        await this.connection.db.transaction((own) =>
+          this.evaluate(own, transaction.id),
+        );
+      } catch (error) {
+        failed += 1;
+        this.logger.error(
+          `Risk check failed for ${transaction.reference}: ${error instanceof Error ? error.stack : String(error)}`,
+        );
+      }
+    }
+    return { checked: active.length, failed };
+  }
 
   /**
    * The figures and breaches as they stand, or as they would stand with the
@@ -73,7 +104,13 @@ export class RisksService {
     const stored = await this.risks.publishedVersions(executor, transactionId);
     const milestoneRows = await this.risks.milestones(executor, transactionId);
     const ledger = await this.risks.ledger(executor, transactionId);
-    const price = await this.risks.latestPrice(executor, terms.commodityId);
+    const today = lagosToday(new Date());
+    const current = await this.prices.current(
+      executor,
+      terms.commodityId,
+      today,
+    );
+    const price = current && priceUsed(current);
     const published = candidate
       ? [
           ...stored.filter(
@@ -91,7 +128,6 @@ export class RisksService {
         ),
       ),
     );
-    const today = lagosToday(new Date());
     const milestones = milestoneRows.map((milestone) => {
       const completedOn = milestoneCompletedOn(
         published.flatMap((version) =>
@@ -143,7 +179,7 @@ export class RisksService {
             priceKoboPerTonne: price?.koboPerTonne ?? null,
             outstandingPrincipalKobo: outstanding,
           }),
-          price,
+          price: current,
         },
         milestones,
         alerts: breaches.map((details) => breach(details, true)),
@@ -376,7 +412,7 @@ function figuresOf(
       const cover = stockCover({
         hasPublishedReport: true,
         unsoldVolumeKg: details.unsoldVolumeKg,
-        priceKoboPerTonne: details.priceKoboPerTonne,
+        priceKoboPerTonne: details.price.koboPerTonne,
         outstandingPrincipalKobo,
       });
       return {

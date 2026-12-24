@@ -30,10 +30,12 @@ export function formatTonnes(kg: number): string {
 
 /** Basis points as a percentage, 1250 as "12.5%". */
 export function formatPercent(bps: number): string {
-  const fraction = String(bps % 100)
+  const sign = bps < 0 ? "-" : "";
+  const size = Math.abs(bps);
+  const fraction = String(size % 100)
     .padStart(2, "0")
     .replace(/0+$/, "");
-  return `${Math.trunc(bps / 100)}${fraction ? `.${fraction}` : ""}%`;
+  return `${sign}${Math.trunc(size / 100)}${fraction ? `.${fraction}` : ""}%`;
 }
 
 /** Cover kept as hundredths, 140 as "1.40". */

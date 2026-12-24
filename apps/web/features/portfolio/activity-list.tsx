@@ -20,11 +20,14 @@ const TIME = new Intl.DateTimeFormat("en-GB", {
 export function ActivityList({
   transactionId,
   limit,
+  withoutSessions = false,
 }: {
   transactionId: string | null;
   limit: number;
+  /** Leave out sign-ins and sign-outs, as a short summary list does. */
+  withoutSessions?: boolean;
 }) {
-  const activity = useActivity(transactionId, limit);
+  const activity = useActivity(transactionId, limit, withoutSessions);
   if (activity.isPending) {
     return <Skeleton className="h-64 w-full rounded-card" />;
   }

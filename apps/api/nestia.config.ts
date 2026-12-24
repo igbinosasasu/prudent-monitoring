@@ -15,6 +15,7 @@ const routeDiscovery: AppConfig = {
   clientIpHeader: "x-forwarded-for",
   storage: { driver: "local", directory: "route-discovery-never-writes" },
   riskCheckIntervalMs: null,
+  marketRefreshIntervalMs: null,
 };
 
 const config: INestiaConfig = {

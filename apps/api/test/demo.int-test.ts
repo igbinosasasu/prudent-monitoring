@@ -74,4 +74,45 @@ describe("demo data", () => {
     });
     expect(alert.recommendations).toHaveLength(1);
   });
+
+  it("prices sesame and lithium as simulated, so their cover is known", async () => {
+    const prices = await request(server)
+      .get("/api/prices")
+      .set("origin", WEB_ORIGIN)
+      .set("cookie", await signIn(server, "analyst@prudent.example"));
+    const bySlug = new Map(
+      (
+        prices.body as {
+          commodity: { slug: string };
+          price: { koboPerTonne: number; origin: string } | null;
+        }[]
+      ).map((entry) => [entry.commodity.slug, entry.price]),
+    );
+    expect(bySlug.get("sesame")).toMatchObject({
+      koboPerTonne: 1_400_000_00,
+      origin: "simulated",
+    });
+    expect(bySlug.get("lithium")).toMatchObject({
+      koboPerTonne: 1_200_000_00,
+      origin: "simulated",
+    });
+    // Soybeans wait for the live price, which the demo never fetches.
+    expect(bySlug.get("soybeans")).toBeNull();
+    const prudent = await portfolioOf("analyst@prudent.example");
+    const cover = new Map(
+      (
+        prudent.transactions as {
+          title: string;
+          monitoring: { cover: unknown };
+        }[]
+      ).map((row) => [row.title, row.monitoring.cover]),
+    );
+    // 80 t at NGN 1.4m against 80m owed; 58 t at NGN 1.2m against 50m.
+    expect(cover.get("Alpha sesame, harvest season")).toMatchObject({
+      coverHundredths: 140,
+    });
+    expect(cover.get("Meridian lithium ore, Nasarawa")).toMatchObject({
+      coverHundredths: 139,
+    });
+  });
 });

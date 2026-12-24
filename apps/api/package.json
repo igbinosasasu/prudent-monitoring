@@ -22,6 +22,7 @@
     "@nestjs/platform-express": "11.2.15",
     "@prudent/db": "workspace:*",
     "@prudent/domain": "workspace:*",
+    "@prudent/market-data": "workspace:*",
     "@prudent/storage": "workspace:*",
     "better-auth": "1.7.32",
     "drizzle-orm": "0.45.4",

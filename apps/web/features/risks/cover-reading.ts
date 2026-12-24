@@ -10,7 +10,7 @@ const UNKNOWN_REASONS: Record<
   no_published_report: "No report has been published yet.",
   nothing_outstanding: "Nothing is owed.",
   all_sold: "All stock has been sold.",
-  no_price: "No market price is stored yet, so the stock cannot be valued.",
+  no_price: "No market price in naira yet, so the stock cannot be valued.",
 };
 
 export function coverReading(cover: Cover): CoverReading {

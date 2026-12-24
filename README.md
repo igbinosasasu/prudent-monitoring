@@ -14,6 +14,7 @@ apps/api              NestJS with Nestia, port 3001, every route under /api
 apps/web              Next.js App Router, Tailwind, port 3000
 packages/api-client   typed client generated from the API controllers
 packages/domain       business rules as pure functions, no framework
+packages/market-data  outside price sources: IMF prices and the NGN rate
 packages/db           Drizzle schema, migrations and database tests
 packages/ui           shared components and theme
 packages/config       shared ESLint and TypeScript settings
@@ -63,11 +64,17 @@ the demo. It refuses to run without `ALLOW_DEMO_RESET=true`.
 | ----------- | ---------- | --------------------------------------------------------------------------------------- |
 | Alpha       | Investor A | ₦100m, ₦20m repaid; 80 of 100 t; published; 20% shortfall alert with one recommendation |
 | Horizon     | Investor A | ₦50m, nothing repaid; 76 of 80 t; report in review, written by the analyst              |
-| Meridian    | Investor B | ₦60m, ₦10m repaid; 58 of 60 t; published; healthy                                       |
+| Meridian    | Investor B | ₦60m, ₦10m repaid; 58 of 60 t; published; healthy, cover 1.39                           |
 
 Investor A's outstanding exposure reads ₦130m and Investor B's ₦50m. Horizon's
 report waits for a verifier: sign in as `verifier@prudent.example` to verify
 and publish it. Evidence files are tiny PDFs that say inside they are fictional.
+
+Sesame (₦1,400,000 a tonne) and lithium (₦1,200,000) get prices marked
+Simulated, because no outside source prices them. Soybeans have no price until
+the API fetches the IMF figure, which it does when it starts. With the price of
+24 Dec 2026, publishing Horizon gives a cover of 0.94 and opens a low-cover
+alert; a later price can give a different figure.
 
 | Email                             | Role             | Organisation      |
 | --------------------------------- | ---------------- | ----------------- |
@@ -95,6 +102,22 @@ transactions. Both read every recommendation on the alerts they can see. Risks
 are re-checked when the API starts and every hour, so an overdue milestone
 raises its alert without anyone acting; a Postgres advisory lock lets only one
 API instance run the check at a time.
+
+## Prices
+
+Soybeans come from the IMF's monthly prices in US dollars per tonne
+(G001.PSOYB.USD.M, no key), and the naira rate from
+https://open.er-api.com, shown with the "Rates By Exchange Rate API" link its
+terms ask for. The dollar figure and the rate are stored as the sources gave
+them and converted to kobo when read. The API refreshes when it starts and
+then checks hourly, fetching anything last fetched over 24 hours ago, in the
+background, so no page waits on an outside service. A failed fetch is logged
+and the last price stays. Prudent can press Refresh now on `/prudent/prices`,
+and records sesame and lithium prices there by hand. A price older than its
+commodity's limit (45 days) is marked out of date. Each person sees prices
+only for the commodities in their transactions. The tests answer every fetch
+from saved responses in `packages/market-data/test/fixtures` and never call
+the live services.
 
 PostgreSQL listens on host port 5433, not 5432, so a `DATABASE_URL` on this
 machine cannot reach another project's database by accident. The container

@@ -13,6 +13,8 @@ export interface AppConfig {
   storage: StorageConfig;
   /** How often risks are re-checked for every active transaction; null for never. */
   riskCheckIntervalMs: number | null;
+  /** How often prices are checked for being more than a day old; null for never. */
+  marketRefreshIntervalMs: number | null;
 }
 
 const SECRET_MINIMUM_LENGTH = 32;
@@ -71,5 +73,6 @@ export function loadConfig(): AppConfig {
     clientIpHeader: process.env.CLIENT_IP_HEADER ?? "x-forwarded-for",
     storage,
     riskCheckIntervalMs: 60 * 60 * 1000,
+    marketRefreshIntervalMs: 60 * 60 * 1000,
   };
 }

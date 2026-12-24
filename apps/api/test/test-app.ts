@@ -25,6 +25,8 @@ export function testConfig(): AppConfig {
     storage: { driver: "local", directory: TEST_STORAGE_DIR },
     // Tests run the risk check themselves, when they choose.
     riskCheckIntervalMs: null,
+    // Tests refresh prices themselves, against saved answers.
+    marketRefreshIntervalMs: null,
   };
 }
 

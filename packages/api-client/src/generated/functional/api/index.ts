@@ -26,6 +26,7 @@ export * as repayments from "./repayments/index";
 export * as alerts from "./alerts/index";
 export * as recommendations from "./recommendations/index";
 export * as portfolio from "./portfolio/index";
+export * as prices from "./prices/index";
 
 /**
  * @controller PortfolioController.activity

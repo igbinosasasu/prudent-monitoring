@@ -7,14 +7,21 @@ import { Card } from "@prudent/ui/components/card";
 import { DataTable } from "@prudent/ui/components/data-table";
 import { KeyValueList } from "@prudent/ui/components/key-value-list";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
-import { SidePanel } from "@prudent/ui/components/side-panel";
 import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
-import { formatDate } from "@prudent/ui/lib/format";
+import { PriceOriginBadge } from "@prudent/ui/components/price-origin-badge";
+import { formatDate, formatPercent } from "@prudent/ui/lib/format";
 import { formatNaira } from "@prudent/ui/lib/money";
 import { Plus } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { apiProblem } from "@/features/api-errors/api-problem";
-import { useFocusFirstError } from "@/features/forms/use-focus-first-error";
+import { FormPanel, useFormState } from "@/features/forms/form-panel";
+import {
+  formatAge,
+  formatRate,
+  formatSourceAmount,
+  outOfDateNotice,
+  RateAttribution,
+} from "@/features/prices/price-words";
 import type { Portal } from "@/features/session/portals";
 import type { TransactionDetail } from "@/features/transactions/transactions-queries";
 import {
@@ -42,6 +49,7 @@ export function MoneyTab({
           are not.
         </p>
       )}
+      <MarketCard detail={detail} />
       {detail.investments.map((investment) => (
         <InvestmentCard
           key={investment.id}
@@ -50,6 +58,123 @@ export function MoneyTab({
         />
       ))}
     </div>
+  );
+}
+
+/** Today's price against the transaction's own prices; each line only when its inputs exist. */
+function MarketCard({ detail }: { detail: TransactionDetail }) {
+  const price = detail.monitoring.price;
+  const { estimatedMargin, breakEven } = detail.market;
+  const perTonne = (kobo: number) => (
+    <>
+      <MoneyFigure kobo={kobo} style="detail" /> per tonne
+    </>
+  );
+  const rows = [
+    ...(price
+      ? [
+          {
+            label: "Current price",
+            value: (
+              <span className="flex flex-col items-end gap-1">
+                <span>{perTonne(price.koboPerTonne)}</span>
+                <PriceOriginBadge
+                  origin={price.origin}
+                  source={price.sourceName}
+                  age={formatAge(price.ageDays)}
+                />
+                {price.rate && (
+                  <span className="flex flex-col items-end text-caption text-muted-foreground">
+                    <span>
+                      {formatSourceAmount(price.amountMinor, price.currency)} at{" "}
+                      {formatRate(price.rate.nairaPerUnit)} per {price.currency}
+                    </span>
+                    <RateAttribution />
+                  </span>
+                )}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(detail.procurementPriceKoboPerTonne === null
+      ? []
+      : [
+          {
+            label: "Procurement price",
+            value: perTonne(detail.procurementPriceKoboPerTonne),
+          },
+        ]),
+    ...(detail.projectedSalePriceKoboPerTonne === null
+      ? []
+      : [
+          {
+            label: "Projected selling price",
+            value: perTonne(detail.projectedSalePriceKoboPerTonne),
+          },
+        ]),
+    ...(estimatedMargin
+      ? [
+          {
+            label: "Estimated margin at today's price",
+            value: (
+              <span className="flex flex-col items-end">
+                <span>{perTonne(estimatedMargin.koboPerTonne)}</span>
+                <span className="text-caption text-muted-foreground">
+                  {formatPercent(estimatedMargin.bps)} of the procurement price,
+                  an estimate
+                </span>
+              </span>
+            ),
+          },
+        ]
+      : []),
+    ...(breakEven
+      ? [
+          {
+            label: "Break-even price",
+            value: (
+              <span className="flex flex-col items-end">
+                <span>{perTonne(breakEven.koboPerTonne)}</span>
+                {breakEven.roomBps !== null && (
+                  <span className="text-caption text-muted-foreground">
+                    {breakEven.roomBps >= 0
+                      ? `Today's price can fall ${formatPercent(breakEven.roomBps)} before reaching it`
+                      : `Today's price is already ${formatPercent(-breakEven.roomBps)} below it`}
+                  </span>
+                )}
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
+  const notice = price && outOfDateNotice(price);
+
+  return (
+    <Card>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-section-title">Market</h2>
+        <p className="text-body text-muted-foreground">
+          Today&apos;s market price against this transaction&apos;s own prices.
+          The margin is an estimate: the stock is sold later, not at
+          today&apos;s price.
+        </p>
+      </div>
+      {notice && (
+        <div className="flex flex-col items-start gap-1.5">
+          <Badge variant="warning">Out of date</Badge>
+          <p className="text-body text-muted-foreground">{notice}</p>
+        </div>
+      )}
+      {rows.length === 0 ? (
+        <p className="text-body text-muted-foreground">
+          No market price or transaction prices are recorded yet.
+        </p>
+      ) : (
+        <KeyValueList rows={rows} />
+      )}
+    </Card>
   );
 }
 
@@ -363,97 +488,5 @@ function ReverseRepaymentPanel({
         onChange={(event) => setReason(event.target.value)}
       />
     </FormPanel>
-  );
-}
-
-/** Field errors, the general message and focus on the first error. */
-function useFormState() {
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const ref = useFocusFirstError<HTMLFormElement>(
-    Object.keys(errors).length,
-    attempt,
-  );
-  const helpers = {
-    errors,
-    message,
-    check(found: Record<string, string>): boolean {
-      setAttempt((count) => count + 1);
-      setErrors(found);
-      setMessage(null);
-      return Object.keys(found).length === 0;
-    },
-    async send(action: () => Promise<void>): Promise<void> {
-      try {
-        await action();
-      } catch (error) {
-        const problem = apiProblem(error);
-        setErrors(problem.fields);
-        setMessage(problem.message);
-      }
-    },
-  };
-  // Apart, because a ref may not be read while rendering and the rest is.
-  return [ref, helpers] as const;
-}
-
-function FormPanel({
-  id,
-  title,
-  description,
-  submitLabel,
-  pending,
-  open,
-  onOpenChange,
-  onSubmit,
-  form,
-  formRef,
-  children,
-}: {
-  id: string;
-  title: string;
-  description: string;
-  submitLabel: string;
-  pending: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  form: ReturnType<typeof useFormState>[1];
-  formRef: ReturnType<typeof useFormState>[0];
-  children: ReactNode;
-}) {
-  return (
-    <SidePanel
-      open={open}
-      onOpenChange={onOpenChange}
-      title={title}
-      description={description}
-      footer={
-        <>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" form={id} disabled={pending}>
-            {pending ? "Saving" : submitLabel}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id={id}
-        ref={formRef}
-        noValidate
-        onSubmit={onSubmit}
-        className="flex flex-col gap-5 pb-4"
-      >
-        {form.message && (
-          <p role="alert" className="text-body text-destructive">
-            {form.message}
-          </p>
-        )}
-        {children}
-      </form>
-    </SidePanel>
   );
 }

@@ -5,8 +5,7 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from "@nestjs/common";
-import { transactions } from "@prudent/db";
-import { eq, sql } from "drizzle-orm";
+import { runAlone } from "../advisory-lock";
 import type { AppConfig } from "../config";
 import { DatabaseConnection } from "../database.connection";
 import { APP_CONFIG } from "../tokens";
@@ -44,37 +43,14 @@ export class RiskSchedule
   }
 
   /**
-   * Checks every active transaction, each in its own database transaction, so
-   * one failure is logged and the rest still run. Returns how many were
-   * checked and how many failed; null when another instance holds the lock.
+   * Checks every active transaction; null when another instance holds the
+   * lock or the run itself failed.
    */
   async runOnce(): Promise<{ checked: number; failed: number } | null> {
     try {
-      return await this.connection.db.transaction(async (tx) => {
-        // Held until this transaction ends; a second instance skips the run.
-        const { rows } = await tx.execute<{ locked: boolean }>(
-          sql`select pg_try_advisory_xact_lock(${RISK_CHECK_LOCK}) as locked`,
-        );
-        if (!rows[0]?.locked) return null;
-        const active = await tx
-          .select({ id: transactions.id, reference: transactions.reference })
-          .from(transactions)
-          .where(eq(transactions.status, "active"));
-        let failed = 0;
-        for (const transaction of active) {
-          try {
-            await this.connection.db.transaction((own) =>
-              this.risks.evaluate(own, transaction.id),
-            );
-          } catch (error) {
-            failed += 1;
-            this.logger.error(
-              `Risk check failed for ${transaction.reference}: ${error instanceof Error ? error.stack : String(error)}`,
-            );
-          }
-        }
-        return { checked: active.length, failed };
-      });
+      return await runAlone(this.connection.db, RISK_CHECK_LOCK, (tx) =>
+        this.risks.evaluateActive(tx),
+      );
     } catch (error) {
       // The API keeps serving; the next run tries again.
       this.logger.error(

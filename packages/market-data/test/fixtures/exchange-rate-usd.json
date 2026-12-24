@@ -1,0 +1,18 @@
+{
+  "result": "success",
+  "provider": "https://www.exchangerate-api.com",
+  "documentation": "https://www.exchangerate-api.com/docs/free",
+  "terms_of_use": "https://www.exchangerate-api.com/terms",
+  "time_last_update_unix": 1798070551,
+  "time_last_update_utc": "Thu, 24 Dec 2026 00:02:31 +0000",
+  "time_next_update_unix": 1798158941,
+  "time_next_update_utc": "Fri, 25 Dec 2026 00:35:41 +0000",
+  "time_eol_unix": 0,
+  "base_code": "USD",
+  "rates": {
+    "USD": 1,
+    "EUR": 0.936496,
+    "GBP": 0.784152,
+    "NGN": 1398.91711
+  }
+}

@@ -3,6 +3,7 @@ import { CommoditiesModule } from "./commodities/commodities.module";
 import type { AppConfig } from "./config";
 import { CoreModule } from "./core.module";
 import { HealthModule } from "./health/health.module";
+import { MarketModule } from "./market/market.module";
 import { MeModule } from "./me/me.module";
 import { OrganisationsModule } from "./organisations/organisations.module";
 import { PortfolioModule } from "./portfolio/portfolio.module";
@@ -29,6 +30,7 @@ export class AppModule {
         RepaymentsModule,
         RisksModule,
         PortfolioModule,
+        MarketModule,
       ],
     };
   }

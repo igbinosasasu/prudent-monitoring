@@ -10,13 +10,23 @@ const portfolioQueryOptions = queryOptions({
   queryFn: () => api.portfolio.read(connection),
 });
 
-function activityQueryOptions(transactionId: string | null, limit: number) {
+function activityQueryOptions(
+  transactionId: string | null,
+  limit: number,
+  withoutSessions: boolean,
+) {
   return queryOptions({
-    queryKey: [api.activity.METADATA.path, transactionId, limit],
+    queryKey: [
+      api.activity.METADATA.path,
+      transactionId,
+      limit,
+      withoutSessions,
+    ],
     queryFn: () =>
       api.activity(connection, {
         ...(transactionId ? { transactionId } : {}),
         limit,
+        withoutSessions,
       }),
   });
 }
@@ -31,8 +41,12 @@ export function usePortfolio() {
   return useQuery(portfolioQueryOptions);
 }
 
-export function useActivity(transactionId: string | null, limit: number) {
-  return useQuery(activityQueryOptions(transactionId, limit));
+export function useActivity(
+  transactionId: string | null,
+  limit: number,
+  withoutSessions = false,
+) {
+  return useQuery(activityQueryOptions(transactionId, limit, withoutSessions));
 }
 
 export function useAccess() {

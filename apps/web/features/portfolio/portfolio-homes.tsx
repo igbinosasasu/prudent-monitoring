@@ -196,7 +196,7 @@ export function PrudentHome() {
             title="Latest activity"
             link={{ href: "/prudent/activity", label: "All activity" }}
           >
-            <ActivityList transactionId={null} limit={10} />
+            <ActivityList transactionId={null} limit={10} withoutSessions />
           </Section>
         </div>
       )}

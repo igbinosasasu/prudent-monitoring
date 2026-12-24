@@ -55,6 +55,10 @@ export const exchangeRates = pgTable(
     rate: numeric({ precision: 20, scale: 8 }).notNull(),
     observedOn: date({ mode: "string" }).notNull(),
     sourceName: text().notNull(),
+    sourceUrl: text().notNull(),
+    // When the source last confirmed this rate; a refresh moves it forward
+    // even when the rate is unchanged, so the age shown is the fetch's.
+    fetchedAt: timestamp({ withTimezone: true }).notNull(),
     createdAt: createdAt(),
   },
   (t) => [

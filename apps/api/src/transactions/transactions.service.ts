@@ -5,9 +5,13 @@ import {
 } from "@nestjs/common";
 import type { DatabaseExecutor } from "@prudent/db";
 import {
+  breakEvenPriceKoboPerTonne,
+  estimatedMargin,
   investorExposure,
   outstandingPrincipal,
+  roomAboveBreakEvenBps,
   transactionTermsProblems,
+  unsoldVolumeKg,
 } from "@prudent/domain";
 import type { AccessScope } from "../access/access-scope";
 import { AuditService } from "../audit/audit.service";
@@ -21,6 +25,7 @@ import type {
   CreateTransactionInput,
   InvestmentInput,
   InvestmentView,
+  MarketFigures,
   TransactionDetail,
   TransactionSummary,
   UpdateTransactionInput,
@@ -212,13 +217,12 @@ export class TransactionsService {
       id,
     );
     const investments = investmentViews(ledger);
+    const outstanding = investorExposure(
+      investments.map((investment) => investment.outstandingPrincipalKobo),
+    );
+    const figures = assessment.picture.figures;
     return {
-      ...summary(
-        record,
-        investorExposure(
-          investments.map((investment) => investment.outstandingPrincipalKobo),
-        ),
-      ),
+      ...summary(record, outstanding),
       activity: record.activity,
       location: record.location,
       startsOn: record.startsOn,
@@ -229,7 +233,17 @@ export class TransactionsService {
       shortfallThresholdBps: record.shortfallThresholdBps,
       investments,
       milestones: assessment.picture.milestones,
-      monitoring: assessment.picture.figures,
+      monitoring: figures,
+      market: marketFigures({
+        priceKoboPerTonne: figures.price?.koboPerTonne ?? null,
+        procurementKoboPerTonne: record.procurementPriceKoboPerTonne,
+        unsoldVolumeKg:
+          figures.procuredVolumeKg !== null && figures.soldVolumeKg !== null
+            ? unsoldVolumeKg(figures.procuredVolumeKg, figures.soldVolumeKg)
+            : null,
+        // Prudent and the investee see the total owed; an investor only its own.
+        totalOutstandingKobo: scope.party === "investor" ? null : outstanding,
+      }),
       termsLocked,
     };
   }
@@ -453,4 +467,36 @@ function throwIfProblems(
 
 function throwIfFields(fields: FieldProblem[]): void {
   if (fields.length > 0) throw new InvalidFieldsException(fields);
+}
+
+function marketFigures(input: {
+  priceKoboPerTonne: number | null;
+  procurementKoboPerTonne: number | null;
+  unsoldVolumeKg: number | null;
+  totalOutstandingKobo: number | null;
+}): MarketFigures {
+  const price = input.priceKoboPerTonne;
+  const breakEven =
+    input.unsoldVolumeKg !== null &&
+    input.totalOutstandingKobo !== null &&
+    input.totalOutstandingKobo > 0
+      ? breakEvenPriceKoboPerTonne(
+          input.totalOutstandingKobo,
+          input.unsoldVolumeKg,
+        )
+      : null;
+  return {
+    estimatedMargin:
+      price !== null && input.procurementKoboPerTonne !== null
+        ? estimatedMargin(price, input.procurementKoboPerTonne)
+        : null,
+    breakEven:
+      breakEven === null
+        ? null
+        : {
+            koboPerTonne: breakEven,
+            roomBps:
+              price === null ? null : roomAboveBreakEvenBps(price, breakEven),
+          },
+  };
 }

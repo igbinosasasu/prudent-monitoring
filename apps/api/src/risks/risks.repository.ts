@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
   investments,
-  marketPrices,
   milestones,
   monitoringReports,
   repayments,
@@ -164,27 +163,23 @@ export class RisksRepository {
     return { principals, paid };
   }
 
-  /**
-   * The newest naira price. Prices in other currencies would need an exchange
-   * rate first, which is not built yet.
-   */
-  async latestPrice(executor: DatabaseExecutor, commodityId: string) {
-    const [row] = await executor
-      .select({
-        koboPerTonne: marketPrices.amountMinor,
-        observedOn: marketPrices.observedOn,
-        sourceName: marketPrices.sourceName,
-      })
-      .from(marketPrices)
+  /** Active transactions, or only those in the given commodities. */
+  activeTransactions(
+    executor: DatabaseExecutor,
+    commodityIds?: readonly string[],
+  ) {
+    return executor
+      .select({ id: transactions.id, reference: transactions.reference })
+      .from(transactions)
       .where(
         and(
-          eq(marketPrices.commodityId, commodityId),
-          eq(marketPrices.currency, "NGN"),
+          eq(transactions.status, "active"),
+          commodityIds
+            ? inArray(transactions.commodityId, [...commodityIds])
+            : undefined,
         ),
       )
-      .orderBy(desc(marketPrices.observedOn), desc(marketPrices.fetchedAt))
-      .limit(1);
-    return row ?? null;
+      .orderBy(asc(transactions.reference));
   }
 
   alerts(executor: DatabaseExecutor, transactionId: string, onlyOpen = false) {

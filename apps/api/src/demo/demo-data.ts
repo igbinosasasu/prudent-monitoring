@@ -4,6 +4,7 @@ import { lagosToday } from "@prudent/domain";
 import { eq } from "drizzle-orm";
 import type { PrudentScope } from "../access/access.decorators";
 import { DatabaseConnection } from "../database.connection";
+import { MarketRepository } from "../market/market.repository";
 import { RepaymentsService } from "../repayments/repayments.service";
 import { EvidenceService } from "../reports/evidence.service";
 import { ReportsService } from "../reports/reports.service";
@@ -92,6 +93,26 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
   const today = lagosToday(new Date());
   const day = (days: number) => daysFrom(today, days);
 
+  // No outside source prices sesame or lithium, so the demo carries made-up
+  // prices, labelled simulated wherever they appear. Soybeans wait for the
+  // live IMF price, fetched when the API starts.
+  const market = app.get(MarketRepository);
+  for (const [slug, naira] of [
+    ["sesame", 1_400_000],
+    ["lithium", 1_200_000],
+  ] as const) {
+    await market.addPrice(db, {
+      commodityId: await commodity(slug),
+      observedOn: today,
+      amountMinor: naira * 100,
+      currency: "NGN",
+      origin: "simulated",
+      sourceName: "Prudent demo data",
+      sourceUrl: null,
+      fetchedAt: new Date(),
+    });
+  }
+
   const create = async (terms: {
     investee: string;
     investor: string;
@@ -101,6 +122,8 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
     location: string;
     principalMillions: number;
     plannedTonnes: number;
+    procurementNaira: number;
+    projectedSaleNaira: number;
     milestones: { title: string; dueOn: string }[];
   }) =>
     transactionsService.create(analyst, {
@@ -110,8 +133,8 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
       activity: terms.activity,
       location: terms.location,
       plannedVolumeKg: terms.plannedTonnes * 1000,
-      procurementPriceKoboPerTonne: null,
-      projectedSalePriceKoboPerTonne: null,
+      procurementPriceKoboPerTonne: terms.procurementNaira * 100,
+      projectedSalePriceKoboPerTonne: terms.projectedSaleNaira * 100,
       shortfallThresholdBps: 1_000,
       startsOn: day(-60),
       endsOn: day(240),
@@ -138,6 +161,8 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
     location: "Kano",
     principalMillions: 100,
     plannedTonnes: 100,
+    procurementNaira: 1_150_000,
+    projectedSaleNaira: 1_500_000,
     milestones: [
       { title: "First 50 tonnes in store", dueOn: day(-20) },
       { title: "All sesame sold to exporters", dueOn: day(150) },
@@ -189,6 +214,8 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
     location: "Kaduna",
     principalMillions: 50,
     plannedTonnes: 80,
+    procurementNaira: 520_000,
+    projectedSaleNaira: 700_000,
     milestones: [
       { title: "Storage lease signed", dueOn: day(20) },
       { title: "All soybeans delivered to mills", dueOn: day(160) },
@@ -221,6 +248,8 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
     location: "Nasarawa",
     principalMillions: 60,
     plannedTonnes: 60,
+    procurementNaira: 950_000,
+    projectedSaleNaira: 1_350_000,
     milestones: [
       { title: "Grading equipment installed", dueOn: day(25) },
       { title: "All ore sold to processors", dueOn: day(170) },

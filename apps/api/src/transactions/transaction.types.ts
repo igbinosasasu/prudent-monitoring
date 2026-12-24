@@ -47,6 +47,24 @@ export interface InvestmentView {
   repayments: RepaymentView[];
 }
 
+/** Today's market price against the transaction's own prices. */
+export interface MarketFigures {
+  /**
+   * Today's price less the procurement price, per tonne and in basis points
+   * of the procurement price. An estimate: the stock is sold later. Null
+   * without both prices.
+   */
+  estimatedMargin: { koboPerTonne: number; bps: number } | null;
+  /**
+   * The price at which selling the unsold stock repays what is owed, and how
+   * far today's price can fall before reaching it, in basis points (null
+   * without a price). Null without unsold stock or anything owed, and always
+   * null for an investor: with the stock figures it would reveal what the
+   * other investors are owed.
+   */
+  breakEven: { koboPerTonne: number; roomBps: number | null } | null;
+}
+
 export interface TransactionDetail extends TransactionSummary {
   activity: string;
   location: string;
@@ -62,6 +80,7 @@ export interface TransactionDetail extends TransactionSummary {
   investments: InvestmentView[];
   milestones: MilestoneProgress[];
   monitoring: MonitoringFigures;
+  market: MarketFigures;
   /** True once a report is published: the terms can no longer change. */
   termsLocked: boolean;
 }

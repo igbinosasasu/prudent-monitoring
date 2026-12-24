@@ -17,6 +17,7 @@ import {
   Landmark,
   LayoutDashboard,
   LogOut,
+  TrendingUp,
   TriangleAlert,
 } from "lucide-react";
 import Link from "next/link";
@@ -41,6 +42,12 @@ function navigationFor(portal: Portal): NavLink[] {
     icon: <TriangleAlert />,
     covers: [],
   };
+  const prices: NavLink = {
+    href: `/${portal}/prices`,
+    label: "Prices",
+    icon: <TrendingUp />,
+    covers: [],
+  };
   if (portal !== "prudent") {
     return [
       {
@@ -50,6 +57,7 @@ function navigationFor(portal: Portal): NavLink[] {
         covers: [`/${portal}/transactions`],
       },
       alerts,
+      prices,
       ...(portal === "investee"
         ? [
             {
@@ -76,6 +84,7 @@ function navigationFor(portal: Portal): NavLink[] {
       covers: ["/prudent/transactions"],
     },
     alerts,
+    prices,
     {
       href: "/prudent/activity",
       label: "Activity",

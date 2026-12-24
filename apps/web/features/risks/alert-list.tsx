@@ -17,6 +17,11 @@ import {
 import { formatNaira } from "@prudent/ui/lib/money";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import {
+  formatRate,
+  formatSourceAmount,
+  RateAttribution,
+} from "@/features/prices/price-words";
 import type { Portal } from "@/features/session/portals";
 import { RecommendationList } from "./recommendations";
 import { useAlerts, useVisibleAlerts, type Alert } from "./risks-queries";
@@ -29,11 +34,17 @@ export function alertSentence(figures: Figures): string {
     case "procurement_shortfall":
       return `Procurement is ${formatPercent(figures.shortfallBps)} behind plan: ${formatTonnes(figures.procuredVolumeKg)} of ${formatTonnes(figures.plannedVolumeKg)} procured, against a ${formatPercent(figures.thresholdBps)} alert threshold.`;
     case "low_stock_cover":
-      return `Unsold stock covers ${formatCover(figures.coverHundredths)} times what is owed, at ${formatNaira(figures.priceKoboPerTonne, "detail")} per tonne.`;
+      return `Unsold stock covers ${formatCover(figures.coverHundredths)} times what is owed, at ${formatNaira(figures.price.koboPerTonne, "detail")} per tonne.`;
     case "milestone_overdue":
       return `"${figures.title}" was due ${formatDate(figures.dueOn)} and is not complete.`;
   }
 }
+
+const ORIGIN_WORDS = {
+  live: "live feed",
+  recorded: "recorded",
+  simulated: "simulated",
+} as const;
 
 const TITLES: Record<Figures["kind"], string> = {
   procurement_shortfall: "Procurement shortfall",
@@ -59,12 +70,33 @@ function numbersOf(figures: Figures) {
         {
           label: "Price per tonne",
           value: (
-            <MoneyFigure kobo={figures.priceKoboPerTonne} style="detail" />
+            <MoneyFigure kobo={figures.price.koboPerTonne} style="detail" />
           ),
         },
+        ...(figures.price.rate
+          ? [
+              {
+                label: "Worked out from",
+                value: (
+                  <span className="flex flex-col items-end">
+                    <span>
+                      {formatSourceAmount(
+                        figures.price.amountMinor,
+                        figures.price.currency,
+                      )}{" "}
+                      at {formatRate(figures.price.rate.nairaPerUnit)} per{" "}
+                      {figures.price.currency},{" "}
+                      {formatDate(figures.price.rate.observedOn)}
+                    </span>
+                    <RateAttribution />
+                  </span>
+                ),
+              },
+            ]
+          : []),
         {
           label: "Price source",
-          value: `${figures.priceSourceName}, ${formatDate(figures.priceObservedOn)}`,
+          value: `${figures.price.sourceName}, ${ORIGIN_WORDS[figures.price.origin]}, ${formatDate(figures.price.observedOn)}`,
         },
         ...(figures.outstandingPrincipalKobo === undefined
           ? []

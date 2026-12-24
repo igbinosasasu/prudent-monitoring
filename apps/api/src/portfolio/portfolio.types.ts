@@ -49,6 +49,8 @@ export interface Portfolio {
 export interface ActivityQuery {
   transactionId?: string & tags.Format<"uuid">;
   limit?: number & tags.Type<"int32"> & tags.Minimum<1> & tags.Maximum<200>;
+  /** Leaves out sign-ins and sign-outs, which would crowd a short list. */
+  withoutSessions?: boolean;
 }
 
 export interface ActivityEntry {

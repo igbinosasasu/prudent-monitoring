@@ -25,6 +25,7 @@ export {
 } from "./reports.js";
 export {
   RISK_ALERT_KINDS,
+  type PriceUsed,
   type RiskAlertDetails,
   type RiskAlertKind,
 } from "./risk-alerts.js";
@@ -69,3 +70,13 @@ export {
   type WorkflowActor,
 } from "./report-workflow.js";
 export { recommendationState, repaymentProblems } from "./repayment-rules.js";
+export {
+  daysBetween,
+  decimalToScaled,
+  estimatedMargin,
+  isOutOfDate,
+  lastDayOfMonth,
+  minorUnitsToKobo,
+  rateText,
+  roomAboveBreakEvenBps,
+} from "./market-prices.js";
