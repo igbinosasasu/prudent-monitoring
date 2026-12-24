@@ -1,6 +1,7 @@
 "use client";
 
-import type { KeyboardEvent, ReactNode } from "react";
+import { useRender } from "@base-ui/react/use-render";
+import type { ReactElement, ReactNode } from "react";
 import { cn } from "../lib/utils";
 
 // On phones a row becomes a two-line item: the title and the figure on the first
@@ -18,7 +19,9 @@ type DataTableProps<Row> = {
   columns: readonly DataTableColumn<Row>[];
   rows: readonly Row[];
   getRowKey: (row: Row) => string;
-  onRowSelect?: (row: Row) => void;
+  // The row's link element, for example <Link href="..." />, so packages/ui stays
+  // framework free. The table supplies the content and styles.
+  getRowLink?: (row: Row) => ReactElement;
 };
 
 export function DataTable<Row>({
@@ -26,17 +29,17 @@ export function DataTable<Row>({
   columns,
   rows,
   getRowKey,
-  onRowSelect,
+  getRowLink,
 }: DataTableProps<Row>) {
   const titleColumn = columns.find((column) => column.onPhone === "title");
   const figureColumn = columns.find((column) => column.onPhone === "figure");
   const detailColumns = columns.filter((column) => column.onPhone === "detail");
 
-  function selectOnKey(event: KeyboardEvent, row: Row) {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      onRowSelect?.(row);
-    }
+  function title(row: Row) {
+    const content = titleColumn?.cell(row);
+    const link = getRowLink?.(row);
+    if (!link) return content;
+    return <RowLink render={link}>{content}</RowLink>;
   }
 
   return (
@@ -63,15 +66,10 @@ export function DataTable<Row>({
           {rows.map((row) => (
             <tr
               key={getRowKey(row)}
-              tabIndex={onRowSelect ? 0 : undefined}
-              onClick={onRowSelect ? () => onRowSelect(row) : undefined}
-              onKeyDown={
-                onRowSelect ? (event) => selectOnKey(event, row) : undefined
-              }
               className={cn(
-                "h-14 border-t",
-                onRowSelect &&
-                  "cursor-pointer transition-colors duration-150 hover:bg-secondary focus-visible:-outline-offset-2",
+                "relative h-14 border-t",
+                getRowLink &&
+                  "transition-colors duration-150 hover:bg-secondary",
               )}
             >
               {columns.map((column) => (
@@ -82,7 +80,7 @@ export function DataTable<Row>({
                     column.align === "end" && "text-right tabular-nums",
                   )}
                 >
-                  {column.cell(row)}
+                  {column === titleColumn ? title(row) : column.cell(row)}
                 </td>
               ))}
             </tr>
@@ -91,39 +89,47 @@ export function DataTable<Row>({
       </table>
 
       <ul aria-label={caption} className="divide-y md:hidden">
-        {rows.map((row) => {
-          const content = (
-            <>
-              <span className="flex items-baseline justify-between gap-3">
-                <span className="font-medium">{titleColumn?.cell(row)}</span>
-                <span className="tabular-nums">{figureColumn?.cell(row)}</span>
-              </span>
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
-                {detailColumns.map((column) => (
-                  <span key={column.key}>{column.cell(row)}</span>
-                ))}
-              </span>
-            </>
-          );
-          return (
-            <li key={getRowKey(row)}>
-              {onRowSelect ? (
-                <button
-                  type="button"
-                  onClick={() => onRowSelect(row)}
-                  className="flex w-full flex-col gap-1.5 px-5 py-4 text-left text-body focus-visible:-outline-offset-2 active:bg-secondary"
-                >
-                  {content}
-                </button>
-              ) : (
-                <div className="flex flex-col gap-1.5 px-5 py-4 text-body">
-                  {content}
-                </div>
-              )}
-            </li>
-          );
-        })}
+        {rows.map((row) => (
+          <li
+            key={getRowKey(row)}
+            className={cn(
+              "relative flex flex-col gap-1.5 px-5 py-4 text-body",
+              getRowLink && "active:bg-secondary",
+            )}
+          >
+            <span className="flex items-baseline justify-between gap-3">
+              <span className="font-medium">{title(row)}</span>
+              <span className="tabular-nums">{figureColumn?.cell(row)}</span>
+            </span>
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
+              {detailColumns.map((column) => (
+                <span key={column.key}>{column.cell(row)}</span>
+              ))}
+            </span>
+          </li>
+        ))}
       </ul>
     </div>
   );
+}
+
+// The link sits in the title cell, so screen readers announce one link named
+// after the row, and its ::after stretches over the whole row so any click
+// lands on it. Other cells must stay non-interactive, or the overlay hides them.
+function RowLink({
+  render,
+  children,
+}: {
+  render: ReactElement;
+  children: ReactNode;
+}) {
+  return useRender({
+    render,
+    defaultTagName: "a",
+    props: {
+      children,
+      className:
+        "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring",
+    },
+  });
 }

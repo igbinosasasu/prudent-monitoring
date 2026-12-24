@@ -15,6 +15,7 @@
   --color-secondary: var(--secondary);
   --color-secondary-hover: var(--secondary-hover);
   --color-thumb: var(--thumb);
+  --color-scrim: var(--scrim);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-primary: var(--primary);
@@ -80,6 +81,7 @@
   --secondary: rgb(20 22 26 / 0.045);
   --secondary-hover: rgb(20 22 26 / 0.09);
   --thumb: #ffffff;
+  --scrim: rgb(20 22 26 / 0.32);
   --border: #e6e5e1;
   --input: #8a8d94;
   --primary: #14161a;
@@ -105,6 +107,7 @@
   --secondary: rgb(242 242 240 / 0.08);
   --secondary-hover: rgb(242 242 240 / 0.13);
   --thumb: #33373e;
+  --scrim: rgb(0 0 0 / 0.6);
   --border: #2a2d33;
   --input: #686e79;
   --primary: #f2f2f0;

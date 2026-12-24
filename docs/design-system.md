@@ -21,6 +21,7 @@ A finance tool that reads like a statement: large clear figures, soft borderless
 | `secondary`                         | ink at 4.5%           | ink at 8%             | Secondary buttons, segmented track, neutral badge, hover, skeleton |
 | `secondary-hover`                   | ink at 9%             | ink at 13%            | Hover on secondary                                                 |
 | `thumb`                             | `#FFFFFF`             | `#33373E`             | Raised thumb: segmented control, theme switch, current nav item    |
+| `scrim`                             | ink at 32%            | black at 60%          | Behind drawers and dialogs; dark in both themes                    |
 | `border`                            | `#E6E5E1`             | `#2A2D33`             | Dividers inside cards, outline badge                               |
 | `input`                             | `#8A8D94`             | `#686E79`             | Form field edges                                                   |
 | `primary`                           | `#14161A`             | `#F2F2F0`             | Main action                                                        |
@@ -82,7 +83,7 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 **Stat strip.** One card split by thin vertical dividers that stop short of the card edge: label, figure, one line of context. Two columns on phones.
 
-**Money figure.** In headlines and summaries the unit is smaller and muted (the "m" in ₦130m). In tables and detail, full figure. A figure that opens its source records has a dotted underline.
+**Money figure.** In headlines and summaries the unit is smaller and muted (the "m" in ₦130m). In tables and detail, full figure. A figure that opens its source records has a 1px dotted underline in `muted-foreground` that turns to the text colour on hover.
 
 **Cover meter.** The cover figure, the word for its state, and a thin bar with a mark at 1.0. Unknown cover shows a dash and the reason.
 
@@ -90,7 +91,7 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 **Price origin badge.** Outline pill: Feed, Recorded or Simulated, followed by source and age.
 
-**Data table.** Card container, a plain header row of muted labels, 1px row dividers, no zebra stripes, amounts right aligned, whole row clickable with a `secondary` hover and a visible focus. On phones each row becomes a two-line list item.
+**Data table.** Card container, a plain header row of muted labels, 1px row dividers, no zebra stripes, amounts right aligned, each row a real link: the title cell holds the link and stretches it over the row, so rows open in a new tab and are announced as links, with a `secondary` hover and a visible focus ring on the row. Other cells stay non-interactive. On phones each row becomes a two-line list item.
 
 **Tabs and segmented control.** Page tabs are text with a 2px underline. Short choices use a segmented pill: `secondary` track, `thumb` for the chosen option. Labels never wrap.
 

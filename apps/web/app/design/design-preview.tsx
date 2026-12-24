@@ -21,6 +21,7 @@ import { SegmentedControl } from "@prudent/ui/components/segmented-control";
 import { Skeleton } from "@prudent/ui/components/skeleton";
 import { Stat, StatStrip } from "@prudent/ui/components/stat-strip";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import {
   ReportStatusBadge,
@@ -179,7 +180,6 @@ type Filter = (typeof filters)[number]["value"];
 export function DesignPreview() {
   const [currentSection, setCurrentSection] = useState<string>(sections[0].id);
   const [filter, setFilter] = useState<Filter>("all");
-  const [selected, setSelected] = useState<string | null>(null);
 
   const visibleTransactions =
     filter === "all"
@@ -357,10 +357,12 @@ export function DesignPreview() {
             columns={columns}
             rows={visibleTransactions}
             getRowKey={(row) => row.reference}
-            onRowSelect={(row) => setSelected(row.investee)}
+            getRowLink={(row) => (
+              <Link href={`/design?transaction=${row.reference}`} />
+            )}
           />
-          <p className="text-caption text-muted-foreground" aria-live="polite">
-            {selected ? `Opened ${selected}.` : "Select a row to open it."}
+          <p className="text-caption text-muted-foreground">
+            Each row is a link, so it opens in a new tab with a middle click.
           </p>
         </Section>
 

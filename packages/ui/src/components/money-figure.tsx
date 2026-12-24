@@ -17,7 +17,8 @@ export function MoneyFigure({
   className,
 }: MoneyFigureProps) {
   const traceableClass =
-    traceable && "underline decoration-dotted underline-offset-4";
+    traceable &&
+    "underline decoration-muted-foreground decoration-dotted decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-foreground";
 
   if (style === "detail") {
     return (

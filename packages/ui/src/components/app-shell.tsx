@@ -62,7 +62,7 @@ export function AppShell({
         </div>
 
         <Drawer.Portal>
-          <Drawer.Backdrop className="fixed inset-0 z-40 bg-foreground/20 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 lg:hidden" />
+          <Drawer.Backdrop className="fixed inset-0 z-40 bg-scrim transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 lg:hidden" />
           <Drawer.Viewport className="lg:hidden">
             <Drawer.Popup className="fixed inset-y-0 left-0 z-50 flex w-64 translate-x-(--drawer-swipe-movement-x) flex-col rounded-r-card bg-background shadow-raised transition-transform duration-200 ease-out data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:duration-0">
               <Drawer.Content

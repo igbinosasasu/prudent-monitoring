@@ -63,4 +63,4 @@ with an error that says so.
 ## Checking a deployment
 
 Open `https://<vercel-domain>/api/health`. It must return `{"status":"ok"}`,
-and the home page must show the status as ok.
+and the home page must show the status as "Running".
