@@ -1,8 +1,10 @@
 import { Module, type DynamicModule } from "@nestjs/common";
+import { CommoditiesModule } from "./commodities/commodities.module";
 import type { AppConfig } from "./config";
 import { CoreModule } from "./core.module";
 import { HealthModule } from "./health/health.module";
 import { MeModule } from "./me/me.module";
+import { OrganisationsModule } from "./organisations/organisations.module";
 import { TransactionsModule } from "./transactions/transactions.module";
 
 @Module({})
@@ -16,6 +18,8 @@ export class AppModule {
         CoreModule.forRoot(config),
         HealthModule,
         MeModule,
+        OrganisationsModule,
+        CommoditiesModule,
         TransactionsModule,
       ],
     };

@@ -1,14 +1,61 @@
 "use client";
 
-import { AppShell, NavItem } from "@prudent/ui/components/app-shell";
+import {
+  AppShell,
+  Hint,
+  NavItem,
+  useSidebarCollapsed,
+} from "@prudent/ui/components/app-shell";
 import { Button } from "@prudent/ui/components/button";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
 import { useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftRight, Factory, Landmark, LogOut } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { signOut } from "./auth-requests";
 import { ROLE_LABELS, type CurrentUser, type Portal } from "./portals";
+
+type NavLink = {
+  href: string;
+  label: string;
+  icon: ReactNode;
+  /** Pages below these paths also mark the item current. */
+  covers: readonly string[];
+};
+
+// Only pages that exist are listed.
+function navigationFor(portal: Portal): NavLink[] {
+  const transactions: NavLink = {
+    href: `/${portal}`,
+    label: "Transactions",
+    icon: <ArrowLeftRight />,
+    covers: [`/${portal}/transactions`],
+  };
+  if (portal !== "prudent") return [transactions];
+  return [
+    transactions,
+    {
+      href: "/prudent/investees",
+      label: "Investees",
+      icon: <Factory />,
+      covers: ["/prudent/investees"],
+    },
+    {
+      href: "/prudent/investors",
+      label: "Investors",
+      icon: <Landmark />,
+      covers: ["/prudent/investors"],
+    },
+  ];
+}
+
+function isCurrent(link: NavLink, pathname: string): boolean {
+  return (
+    pathname === link.href ||
+    link.covers.some((prefix) => pathname.startsWith(`${prefix}/`))
+  );
+}
 
 export function PortalShell({
   portal,
@@ -19,9 +66,34 @@ export function PortalShell({
   user: CurrentUser;
   children: ReactNode;
 }) {
+  const pathname = usePathname();
+
+  return (
+    <AppShell
+      productName="Prudent"
+      productMark="P"
+      navigation={navigationFor(portal).map((link) => (
+        <NavItem
+          key={link.href}
+          icon={link.icon}
+          label={link.label}
+          current={isCurrent(link, pathname)}
+          render={<Link href={link.href} />}
+        />
+      ))}
+      footer={<SessionFooter user={user} />}
+    >
+      {children}
+    </AppShell>
+  );
+}
+
+function SessionFooter({ user }: { user: CurrentUser }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const collapsed = useSidebarCollapsed();
   const [signOutFailed, setSignOutFailed] = useState(false);
+  const organisation = user.organisationName ?? ROLE_LABELS[user.role];
 
   async function handleSignOut() {
     setSignOutFailed(false);
@@ -36,37 +108,64 @@ export function PortalShell({
     }
   }
 
-  return (
-    <AppShell
-      productName="Prudent"
-      navigation={
-        <NavItem current render={<Link href={`/${portal}`} />}>
-          Transactions
-        </NavItem>
-      }
-      footer={
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col">
-            <span className="text-label">{user.name}</span>
-            <span className="text-caption text-muted-foreground">
-              {user.organisationName ?? ROLE_LABELS[user.role]}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <ThemeSwitch />
-            <Button variant="quiet" onClick={handleSignOut}>
-              Sign out
-            </Button>
-          </div>
-          {signOutFailed && (
-            <p className="text-caption text-destructive" role="alert">
-              Sign-out failed. Try again.
-            </p>
-          )}
-        </div>
-      }
-    >
-      {children}
-    </AppShell>
+  const failure = signOutFailed && (
+    <p className="text-caption text-destructive" role="alert">
+      Sign-out failed. Try again.
+    </p>
   );
+
+  if (collapsed) {
+    return (
+      <div className="flex flex-col items-center gap-3">
+        <Hint label={`${user.name}, ${organisation}`}>
+          <span
+            tabIndex={0}
+            className="flex size-10 items-center justify-center rounded-full bg-secondary text-label outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {initials(user.name)}
+          </span>
+        </Hint>
+        <ThemeSwitch compact />
+        <Hint label="Sign out">
+          <Button
+            variant="quiet"
+            aria-label="Sign out"
+            className="size-10 px-0"
+            onClick={handleSignOut}
+          >
+            <LogOut aria-hidden className="size-[18px]" />
+          </Button>
+        </Hint>
+        {failure}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col">
+        <span className="text-label">{user.name}</span>
+        <span className="text-caption text-muted-foreground">
+          {organisation}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <ThemeSwitch />
+        <Button variant="quiet" onClick={handleSignOut}>
+          <LogOut aria-hidden className="size-4" />
+          Sign out
+        </Button>
+      </div>
+      {failure}
+    </div>
+  );
+}
+
+function initials(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
 }

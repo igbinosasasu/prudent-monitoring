@@ -36,13 +36,17 @@ afterAll(async () => {
   await database.pool.end();
 });
 
+// Other test files create transactions too; access is judged on these five.
+const KNOWN = new Set<string>(Object.values(REFERENCES));
+
 async function listAs(email: string): Promise<Summary[]> {
   const cookie = await signIn(server, email);
   const response = await request(server)
     .get("/api/transactions")
     .set("cookie", cookie);
   expect(response.status).toBe(200);
-  return response.body;
+  const rows: Summary[] = response.body;
+  return rows.filter((row) => KNOWN.has(row.reference));
 }
 
 async function idOf(reference: string): Promise<string> {
@@ -260,9 +264,8 @@ describe("transactions", () => {
     const list = await request(server)
       .get("/api/transactions")
       .set("cookie", cookie);
-    const shared = (list.body as Summary[]).find(
-      (row) => row.reference === REFERENCES.shared,
-    );
+    const listed: Summary[] = list.body;
+    const shared = listed.find((row) => row.reference === REFERENCES.shared);
     expect(shared?.outstandingPrincipalKobo).toBe(AMOUNTS.sharedInvestorA);
 
     const detail = await request(server)

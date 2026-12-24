@@ -15,6 +15,13 @@
       "when": 1798117818938,
       "tag": "0001_ledger_and_report_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798145837502,
+      "tag": "0002_transaction_references",
+      "breakpoints": true
     }
   ]
 }

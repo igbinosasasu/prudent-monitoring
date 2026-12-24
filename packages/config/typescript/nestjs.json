@@ -11,7 +11,8 @@
         "transform": "typia/lib/transform"
       },
       {
-        "transform": "@nestia/core/lib/transform"
+        "transform": "@nestia/core/lib/transform",
+        "validate": "validateEquals"
       }
     ]
   }

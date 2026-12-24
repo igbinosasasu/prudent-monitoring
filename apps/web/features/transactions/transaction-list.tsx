@@ -7,6 +7,7 @@ import { EmptyState } from "@prudent/ui/components/empty-state";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
 import { Skeleton } from "@prudent/ui/components/skeleton";
+import Link from "next/link";
 import type { Portal } from "@/features/session/portals";
 import {
   useTransactions,
@@ -81,6 +82,16 @@ export function TransactionList({ portal }: { portal: Portal }) {
         <EmptyState
           title="No transactions yet"
           description={EMPTY_DESCRIPTION[portal]}
+          action={
+            portal === "prudent" ? (
+              <Button
+                variant="secondary"
+                render={<Link href="/prudent/transactions/new" />}
+              >
+                New transaction
+              </Button>
+            ) : undefined
+          }
         />
       </Card>
     );
@@ -105,6 +116,9 @@ export function TransactionList({ portal }: { portal: Portal }) {
         caption="Transactions"
         rows={rows}
         getRowKey={(row) => row.id}
+        getRowLink={(row) => (
+          <Link href={`/${portal}/transactions/${row.id}`} />
+        )}
         columns={[
           {
             key: "title",

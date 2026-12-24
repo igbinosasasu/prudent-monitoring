@@ -1,16 +1,61 @@
-import { api, connection } from "@prudent/api-client";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { api, connection, HttpError } from "@prudent/api-client";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 export type TransactionSummary = Awaited<
   ReturnType<typeof api.transactions.list>
 >[number];
+export type TransactionDetail = Awaited<
+  ReturnType<typeof api.transactions.read>
+>;
+export type CreateTransactionInput = api.transactions.create.Body;
+
+// Every transaction query starts with this key, so one invalidation refreshes
+// the list and every open detail.
+const TRANSACTIONS_KEY = api.transactions.list.path();
 
 const transactionsQueryOptions = queryOptions({
-  queryKey: [api.transactions.list.path()],
+  queryKey: [TRANSACTIONS_KEY],
   queryFn: () => api.transactions.list(connection),
 });
+
+function transactionQueryOptions(id: string) {
+  return queryOptions({
+    queryKey: [TRANSACTIONS_KEY, id],
+    queryFn: () => api.transactions.read(connection, id),
+    // A 404 or any other refusal is an answer; only server trouble is retried.
+    retry: (failures, error) =>
+      !(error instanceof HttpError && error.status < 500) && failures < 3,
+  });
+}
 
 /** The transactions the signed-in person may see; the API applies the scope. */
 export function useTransactions() {
   return useQuery(transactionsQueryOptions);
+}
+
+export function useTransaction(id: string) {
+  return useQuery(transactionQueryOptions(id));
+}
+
+export function useCreateTransaction() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateTransactionInput) =>
+      api.transactions.create(connection, input),
+    onSuccess: (created) => {
+      queryClient.setQueryData(
+        transactionQueryOptions(created.id).queryKey,
+        created,
+      );
+      return queryClient.invalidateQueries({
+        queryKey: [TRANSACTIONS_KEY],
+        exact: true,
+      });
+    },
+  });
 }

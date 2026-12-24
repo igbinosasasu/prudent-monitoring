@@ -1,9 +1,30 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
-import { investorExposure, outstandingPrincipal } from "@prudent/domain";
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import type { DatabaseExecutor } from "@prudent/db";
+import {
+  investorExposure,
+  lagosToday,
+  milestoneCompletedOn,
+  milestoneState,
+  outstandingPrincipal,
+  transactionTermsProblems,
+} from "@prudent/domain";
 import type { AccessScope } from "../access/access-scope";
+import { AuditService } from "../audit/audit.service";
+import { DatabaseConnection } from "../database.connection";
+import type { FieldProblem } from "../http/error-body";
+import { InvalidFieldsException } from "../http/invalid-fields";
+import { OrganisationsRepository } from "../organisations/organisations.repository";
 import type {
+  CreateTransactionInput,
+  InvestmentInput,
+  InvestmentView,
   TransactionDetail,
   TransactionSummary,
+  UpdateTransactionInput,
 } from "./transaction.types";
 import {
   TransactionsRepository,
@@ -11,42 +32,292 @@ import {
   type TransactionRecord,
 } from "./transactions.repository";
 
+const NOT_FOUND = "Transaction not found.";
+const TERMS_LOCKED =
+  "A report on this transaction has been published, so its terms can no longer change.";
+
 @Injectable()
 export class TransactionsService {
-  constructor(private readonly transactions: TransactionsRepository) {}
+  constructor(
+    private readonly connection: DatabaseConnection,
+    private readonly transactions: TransactionsRepository,
+    private readonly organisations: OrganisationsRepository,
+    private readonly audit: AuditService,
+  ) {}
 
   async list(scope: AccessScope): Promise<TransactionSummary[]> {
     const records = await this.transactions.list(scope);
-    const outstanding = outstandingByTransaction(
-      await this.transactions.ledger(
-        scope,
-        records.map((record) => record.id),
-      ),
+    const ledger = await this.transactions.ledger(
+      this.connection.db,
+      scope,
+      records.map((record) => record.id),
     );
-    return records.map((record) => summary(record, outstanding));
+    const outstanding = outstandingByTransaction(ledger);
+    return records.map((record) =>
+      summary(record, outstanding.get(record.id) ?? 0),
+    );
   }
 
-  async read(scope: AccessScope, id: string): Promise<TransactionDetail> {
-    const record = await this.transactions.find(scope, id);
+  read(scope: AccessScope, id: string): Promise<TransactionDetail> {
+    return this.detail(this.connection.db, scope, id);
+  }
+
+  async create(
+    scope: AccessScope,
+    input: CreateTransactionInput,
+  ): Promise<TransactionDetail> {
+    const { investments, milestones, ...terms } = input;
+    throwIfProblems(transactionTermsProblems(input));
+    // Everything or nothing: the transaction, its investments, its milestones
+    // and the audit event commit together.
+    const id = await this.connection.db.transaction(async (tx) => {
+      await this.checkParties(tx, input);
+      const created = await this.transactions.create(tx, terms);
+      await this.transactions.addInvestments(tx, created.id, investments);
+      await this.transactions.addMilestones(
+        tx,
+        created.id,
+        milestones.map((milestone, index) => ({
+          ...milestone,
+          position: index + 1,
+        })),
+      );
+      await this.audit.record(tx, {
+        actorId: scope.userId,
+        action: "transaction.created",
+        entityType: "transaction",
+        entityId: created.id,
+        transactionId: created.id,
+        details: { reference: created.reference, after: input },
+      });
+      return created.id;
+    });
+    return this.read(scope, id);
+  }
+
+  async update(
+    scope: AccessScope,
+    id: string,
+    changes: UpdateTransactionInput,
+  ): Promise<TransactionDetail> {
+    await this.connection.db.transaction(async (tx) => {
+      if (!(await this.transactions.lockForChange(tx, id))) {
+        throw new NotFoundException(NOT_FOUND);
+      }
+      if (await this.transactions.hasPublishedReport(tx, id)) {
+        throw new ConflictException(TERMS_LOCKED);
+      }
+      const before = await this.detail(tx, scope, id);
+      const { investments, milestones, ...terms } = changes;
+      const nextInvestments = investments ?? before.investments.map(asInput);
+      throwIfProblems(
+        transactionTermsProblems({
+          startsOn: terms.startsOn ?? before.startsOn,
+          endsOn: terms.endsOn ?? before.endsOn,
+          investments: nextInvestments,
+          milestones: milestones ?? before.milestones,
+        }),
+      );
+      await this.checkParties(tx, {
+        commodityId: terms.commodityId,
+        investments,
+      });
+
+      await this.transactions.updateTerms(tx, id, terms);
+      if (investments) await this.replaceInvestments(tx, before, investments);
+      if (milestones) {
+        const known = new Set(
+          before.milestones.map((milestone) => milestone.id),
+        );
+        const problems: FieldProblem[] = [];
+        milestones.forEach((milestone, index) => {
+          if (milestone.id !== undefined && !known.has(milestone.id)) {
+            problems.push({
+              path: `milestones.${index}.id`,
+              message: "This milestone belongs to another transaction.",
+            });
+          }
+        });
+        throwIfFields(problems);
+        const placed = milestones.map((milestone, index) => ({
+          ...milestone,
+          position: index + 1,
+        }));
+        await this.transactions.replaceMilestones(
+          tx,
+          id,
+          placed.flatMap((milestone) =>
+            milestone.id === undefined
+              ? []
+              : [{ ...milestone, id: milestone.id }],
+          ),
+        );
+        await this.transactions.addMilestones(
+          tx,
+          id,
+          placed.filter((milestone) => milestone.id === undefined),
+        );
+      }
+
+      const after = await this.detail(tx, scope, id);
+      await this.audit.record(tx, {
+        actorId: scope.userId,
+        action: "transaction.updated",
+        entityType: "transaction",
+        entityId: id,
+        transactionId: id,
+        details: { before: termsOf(before), after: termsOf(after) },
+      });
+    });
+    return this.read(scope, id);
+  }
+
+  private async detail(
+    executor: DatabaseExecutor,
+    scope: AccessScope,
+    id: string,
+  ): Promise<TransactionDetail> {
+    const record = await this.transactions.find(executor, scope, id);
     // The same answer whether the transaction does not exist or belongs to
     // someone else, so a caller cannot learn which.
-    if (!record) throw new NotFoundException("Transaction not found.");
-    const outstanding = outstandingByTransaction(
-      await this.transactions.ledger(scope, [record.id]),
-    );
+    if (!record) throw new NotFoundException(NOT_FOUND);
+    const [ledger, milestones, termsLocked] = await Promise.all([
+      this.transactions.ledger(executor, scope, [id]),
+      this.transactions.milestones(executor, id),
+      this.transactions.hasPublishedReport(executor, id),
+    ]);
+    const today = lagosToday(new Date());
+    const investments = investmentViews(ledger);
     return {
-      ...summary(record, outstanding),
+      ...summary(
+        record,
+        investorExposure(
+          investments.map((investment) => investment.outstandingPrincipalKobo),
+        ),
+      ),
       activity: record.activity,
       location: record.location,
       startsOn: record.startsOn,
       endsOn: record.endsOn,
+      plannedVolumeKg: record.plannedVolumeKg,
+      procurementPriceKoboPerTonne: record.procurementPriceKoboPerTonne,
+      projectedSalePriceKoboPerTonne: record.projectedSalePriceKoboPerTonne,
+      shortfallThresholdBps: record.shortfallThresholdBps,
+      investments,
+      milestones: milestones.map((milestone) => {
+        const completedOn = milestoneCompletedOn(
+          milestone.publishedCompletionDates,
+        );
+        return {
+          id: milestone.id,
+          title: milestone.title,
+          dueOn: milestone.dueOn,
+          position: milestone.position,
+          state: milestoneState(milestone.dueOn, completedOn, today),
+          completedOn,
+        };
+      }),
+      termsLocked,
     };
+  }
+
+  /** The database would refuse these too, but without saying which field. */
+  private async checkParties(
+    executor: DatabaseExecutor,
+    parties: {
+      investeeId?: string;
+      commodityId?: string;
+      investments?: readonly InvestmentInput[];
+    },
+  ): Promise<void> {
+    const ids = [
+      ...(parties.investeeId ? [parties.investeeId] : []),
+      ...(parties.investments ?? []).map((investment) => investment.investorId),
+    ];
+    const kinds = await this.organisations.kinds(executor, ids);
+    const problems: FieldProblem[] = [];
+    if (parties.investeeId && kinds.get(parties.investeeId) !== "investee") {
+      problems.push({ path: "investeeId", message: "Choose an investee." });
+    }
+    (parties.investments ?? []).forEach((investment, index) => {
+      if (kinds.get(investment.investorId) !== "investor") {
+        problems.push({
+          path: `investments.${index}.investorId`,
+          message: "Choose an investor organisation.",
+        });
+      }
+    });
+    if (
+      parties.commodityId &&
+      !(await this.transactions.commodityExists(executor, parties.commodityId))
+    ) {
+      problems.push({ path: "commodityId", message: "Choose a commodity." });
+    }
+    throwIfFields(problems);
+  }
+
+  /**
+   * Investors are matched by organisation. Money already repaid against an
+   * investment fixes it: changing or removing it would rewrite the ledger.
+   */
+  private async replaceInvestments(
+    executor: DatabaseExecutor,
+    before: TransactionDetail,
+    next: readonly InvestmentInput[],
+  ): Promise<void> {
+    const current = new Map(
+      before.investments.map((investment) => [
+        investment.investor.id,
+        investment,
+      ]),
+    );
+    const nextByInvestor = new Map(
+      next.map((investment) => [investment.investorId, investment]),
+    );
+    const touched = before.investments.filter((investment) => {
+      const replacement = nextByInvestor.get(investment.investor.id);
+      return !replacement || !sameInvestment(asInput(investment), replacement);
+    });
+    const repaid = await this.transactions.investmentsWithRepayments(
+      executor,
+      touched.map((investment) => investment.id),
+    );
+    if (repaid.size > 0) {
+      const names = touched
+        .filter((investment) => repaid.has(investment.id))
+        .map((investment) => investment.investor.name)
+        .join(", ");
+      throw new ConflictException(
+        `Repayments are recorded against ${names}, so that investment cannot change.`,
+      );
+    }
+    await this.transactions.removeInvestments(
+      executor,
+      touched
+        .filter((investment) => !nextByInvestor.has(investment.investor.id))
+        .map((investment) => investment.id),
+    );
+    for (const investment of touched) {
+      const replacement = nextByInvestor.get(investment.investor.id);
+      if (replacement) {
+        await this.transactions.updateInvestment(
+          executor,
+          investment.id,
+          replacement,
+        );
+      }
+    }
+    await this.transactions.addInvestments(
+      executor,
+      before.id,
+      next.filter((investment) => !current.has(investment.investorId)),
+    );
   }
 }
 
 function summary(
   record: TransactionRecord,
-  outstanding: ReadonlyMap<string, number>,
+  outstandingPrincipalKobo: number,
 ): TransactionSummary {
   return {
     id: record.id,
@@ -55,35 +326,102 @@ function summary(
     investee: record.investee,
     commodity: record.commodity,
     status: record.status,
-    outstandingPrincipalKobo: outstanding.get(record.id) ?? 0,
+    outstandingPrincipalKobo,
   };
 }
 
 // Figures are worked out from the ledger on every read, never stored, so a new
 // repayment shows everywhere at once.
+function investmentViews(ledger: InvestmentLedger): InvestmentView[] {
+  return ledger.investments.map((investment) => {
+    const outstanding = outstandingPrincipal(
+      investment.principalKobo,
+      ledger.repayments.filter(
+        (repayment) => repayment.investmentId === investment.id,
+      ),
+    );
+    return {
+      id: investment.id,
+      investor: investment.investor,
+      principalKobo: investment.principalKobo,
+      repaidKobo: investment.principalKobo - outstanding,
+      outstandingPrincipalKobo: outstanding,
+      principalDueOn: investment.principalDueOn,
+      contractStartsOn: investment.contractStartsOn,
+      contractEndsOn: investment.contractEndsOn,
+      closed: investment.closedAt !== null,
+    };
+  });
+}
+
 function outstandingByTransaction(
   ledger: InvestmentLedger,
 ): Map<string, number> {
-  const perInvestment = new Map<string, number>();
-  for (const investment of ledger.investments) {
-    perInvestment.set(
-      investment.id,
-      outstandingPrincipal(
-        investment.principalKobo,
-        ledger.repayments.filter(
-          (repayment) => repayment.investmentId === investment.id,
-        ),
-      ),
-    );
-  }
-
+  const views = investmentViews(ledger);
   const perTransaction = new Map<string, number[]>();
-  for (const investment of ledger.investments) {
+  ledger.investments.forEach((investment, index) => {
     const amounts = perTransaction.get(investment.transactionId) ?? [];
-    amounts.push(perInvestment.get(investment.id) ?? 0);
+    amounts.push(views[index]?.outstandingPrincipalKobo ?? 0);
     perTransaction.set(investment.transactionId, amounts);
-  }
+  });
   return new Map(
     [...perTransaction].map(([id, amounts]) => [id, investorExposure(amounts)]),
   );
+}
+
+function asInput(investment: InvestmentView): InvestmentInput {
+  return {
+    investorId: investment.investor.id,
+    principalKobo: investment.principalKobo,
+    principalDueOn: investment.principalDueOn,
+    contractStartsOn: investment.contractStartsOn,
+    contractEndsOn: investment.contractEndsOn,
+  };
+}
+
+function sameInvestment(a: InvestmentInput, b: InvestmentInput): boolean {
+  return (
+    a.principalKobo === b.principalKobo &&
+    a.principalDueOn === b.principalDueOn &&
+    a.contractStartsOn === b.contractStartsOn &&
+    a.contractEndsOn === b.contractEndsOn
+  );
+}
+
+/** What the audit trail keeps of the terms: no figures worked out on read. */
+function termsOf(detail: TransactionDetail) {
+  return {
+    commodityId: detail.commodity.id,
+    title: detail.title,
+    activity: detail.activity,
+    location: detail.location,
+    plannedVolumeKg: detail.plannedVolumeKg,
+    procurementPriceKoboPerTonne: detail.procurementPriceKoboPerTonne,
+    projectedSalePriceKoboPerTonne: detail.projectedSalePriceKoboPerTonne,
+    shortfallThresholdBps: detail.shortfallThresholdBps,
+    startsOn: detail.startsOn,
+    endsOn: detail.endsOn,
+    investments: detail.investments.map(asInput),
+    milestones: detail.milestones.map(({ id, title, dueOn, position }) => ({
+      id,
+      title,
+      dueOn,
+      position,
+    })),
+  };
+}
+
+function throwIfProblems(
+  problems: readonly { path: string; problem: string }[],
+): void {
+  throwIfFields(
+    problems.map((problem) => ({
+      path: problem.path,
+      message: problem.problem,
+    })),
+  );
+}
+
+function throwIfFields(fields: FieldProblem[]): void {
+  if (fields.length > 0) throw new InvalidFieldsException(fields);
 }

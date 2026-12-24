@@ -1,0 +1,37 @@
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** "2026-12-24" as "24 Dec 2026", read from the text so no time zone shifts it. */
+export function formatDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-");
+  return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
+}
+
+/** Whole kilograms as tonnes, "500,000" kg as "500 t" and 500 kg as "0.5 t". */
+export function formatTonnes(kg: number): string {
+  const whole = Math.trunc(kg / 1000).toLocaleString("en-NG");
+  const fraction = String(kg % 1000)
+    .padStart(3, "0")
+    .replace(/0+$/, "");
+  return `${whole}${fraction ? `.${fraction}` : ""} t`;
+}
+
+/** Basis points as a percentage, 1250 as "12.5%". */
+export function formatPercent(bps: number): string {
+  const fraction = String(bps % 100)
+    .padStart(2, "0")
+    .replace(/0+$/, "");
+  return `${Math.trunc(bps / 100)}${fraction ? `.${fraction}` : ""}%`;
+}

@@ -35,3 +35,16 @@ export {
   type StockCoverInput,
   type StockCoverUnknownReason,
 } from "./stock-cover.js";
+export { isCalendarDate, lagosToday } from "./lagos-date.js";
+export {
+  nairaToKobo,
+  percentToBps,
+  tonnesToKg,
+  type TypedAmount,
+} from "./typed-amounts.js";
+export {
+  transactionTermsProblems,
+  type TermsInvestment,
+  type TermsProblem,
+  type TransactionTerms,
+} from "./transaction-terms.js";

@@ -1,15 +1,45 @@
+import type { tags } from "typia";
+
+export type TransactionStatus = "active" | "completed" | "cancelled";
+
 export interface TransactionSummary {
   id: string;
   reference: string;
   title: string;
   investee: { id: string; name: string };
-  commodity: { slug: string; name: string };
-  status: "active" | "completed" | "cancelled";
+  commodity: { id: string; slug: string; name: string };
+  status: TransactionStatus;
   /**
    * Principal still owed, in kobo. For an investor, its own investment only;
    * for Prudent and the investee, the total across every investor.
    */
   outstandingPrincipalKobo: number;
+}
+
+export interface InvestmentView {
+  id: string;
+  investor: { id: string; name: string };
+  principalKobo: number;
+  repaidKobo: number;
+  outstandingPrincipalKobo: number;
+  /** YYYY-MM-DD */
+  principalDueOn: string;
+  /** YYYY-MM-DD */
+  contractStartsOn: string;
+  /** YYYY-MM-DD */
+  contractEndsOn: string;
+  closed: boolean;
+}
+
+export interface MilestoneView {
+  id: string;
+  title: string;
+  /** YYYY-MM-DD */
+  dueOn: string;
+  position: number;
+  state: "completed" | "upcoming" | "overdue";
+  /** YYYY-MM-DD, from the earliest published report that completed it. */
+  completedOn: string | null;
 }
 
 export interface TransactionDetail extends TransactionSummary {
@@ -19,4 +49,68 @@ export interface TransactionDetail extends TransactionSummary {
   startsOn: string;
   /** YYYY-MM-DD */
   endsOn: string;
+  plannedVolumeKg: number;
+  procurementPriceKoboPerTonne: number | null;
+  projectedSalePriceKoboPerTonne: number | null;
+  shortfallThresholdBps: number;
+  /** An investor sees only its own investment. */
+  investments: InvestmentView[];
+  milestones: MilestoneView[];
+  /** True once a report is published: the terms can no longer change. */
+  termsLocked: boolean;
+}
+
+type Text<Longest extends number> = string &
+  tags.MinLength<1> &
+  tags.MaxLength<Longest>;
+type Kobo = number & tags.Type<"int64"> & tags.Minimum<1>;
+type CalendarDate = string & tags.Format<"date">;
+
+export interface InvestmentInput {
+  investorId: string & tags.Format<"uuid">;
+  principalKobo: Kobo;
+  principalDueOn: CalendarDate;
+  contractStartsOn: CalendarDate;
+  contractEndsOn: CalendarDate;
+}
+
+export interface MilestoneInput {
+  title: Text<160>;
+  dueOn: CalendarDate;
+}
+
+export interface TransactionTermsInput {
+  commodityId: string & tags.Format<"uuid">;
+  title: Text<120>;
+  activity: Text<2000>;
+  location: Text<120>;
+  plannedVolumeKg: number & tags.Type<"int64"> & tags.Minimum<1>;
+  procurementPriceKoboPerTonne: Kobo | null;
+  projectedSalePriceKoboPerTonne: Kobo | null;
+  shortfallThresholdBps: number &
+    tags.Type<"int32"> &
+    tags.Minimum<1> &
+    tags.Maximum<10000>;
+  startsOn: CalendarDate;
+  endsOn: CalendarDate;
+}
+
+export interface CreateTransactionInput extends TransactionTermsInput {
+  investeeId: string & tags.Format<"uuid">;
+  investments: InvestmentInput[] & tags.MinItems<1> & tags.MaxItems<20>;
+  milestones: MilestoneInput[] & tags.MinItems<1> & tags.MaxItems<50>;
+}
+
+/** A milestone that keeps its id is changed; one without an id is added. */
+export interface MilestoneChange extends MilestoneInput {
+  id?: string & tags.Format<"uuid">;
+}
+
+/**
+ * Only the parts given change. A list given replaces the current one: an
+ * investor or milestone left out is removed. The investee cannot change.
+ */
+export interface UpdateTransactionInput extends Partial<TransactionTermsInput> {
+  investments?: InvestmentInput[] & tags.MinItems<1> & tags.MaxItems<20>;
+  milestones?: MilestoneChange[] & tags.MinItems<1> & tags.MaxItems<50>;
 }

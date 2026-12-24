@@ -7,6 +7,11 @@ import {
 } from "@nestjs/common";
 import type { Response } from "express";
 import { sendError } from "./error-body";
+import {
+  INVALID_FIELDS_MESSAGE,
+  InvalidFieldsException,
+  typiaFieldProblems,
+} from "./invalid-fields";
 
 const UNEXPECTED =
   "Something went wrong on our side. Try again, and tell Prudent if it keeps happening.";
@@ -21,8 +26,21 @@ export class ErrorFilter implements ExceptionFilter {
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
+    if (exception instanceof InvalidFieldsException) {
+      sendError(response, 400, INVALID_FIELDS_MESSAGE, exception.fields);
+      return;
+    }
     if (exception instanceof HttpException) {
-      sendError(response, exception.getStatus(), messageOf(exception));
+      const fields =
+        exception.getStatus() === 400
+          ? typiaFieldProblems(exception.getResponse())
+          : [];
+      sendError(
+        response,
+        exception.getStatus(),
+        fields.length > 0 ? INVALID_FIELDS_MESSAGE : messageOf(exception),
+        fields,
+      );
       return;
     }
     const bodyProblem = bodyParserProblem(exception);

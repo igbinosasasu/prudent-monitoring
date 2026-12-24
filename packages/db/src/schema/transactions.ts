@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -35,11 +36,22 @@ export const commodities = pgTable(
   ],
 );
 
+// Numbers references in creation order. A sequence hands each caller its own
+// number even when two people create at the same moment; a number taken by a
+// creation that then fails is skipped, so gaps are expected.
+export const transactionReferenceSequence = pgSequence(
+  "transaction_reference_seq",
+);
+
 export const transactions = pgTable(
   "transactions",
   {
     id: id(),
-    reference: text().notNull().unique(),
+    // PRU-0001 and up, from next_transaction_reference() in migration 0002.
+    reference: text()
+      .notNull()
+      .unique()
+      .default(sql`next_transaction_reference()`),
     investeeId: uuid().notNull(),
     // Always 'investee'; it exists so the foreign key below can check the kind.
     investeeKind: organisationKind().notNull().default("investee"),

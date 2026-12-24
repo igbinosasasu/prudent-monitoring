@@ -15,6 +15,7 @@
     "@prudent/domain": "workspace:*",
     "@prudent/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
+    "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "react": "19.2.4",
     "react-dom": "19.2.4"

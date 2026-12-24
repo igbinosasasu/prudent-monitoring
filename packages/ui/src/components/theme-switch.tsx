@@ -11,7 +11,9 @@ const subscribeToNothing = () => () => {};
 // hydration; stating it earlier makes the server and client HTML disagree. The
 // thumb needs no such wait: its position comes from the `dark` class, which
 // next-themes sets before first paint.
-export function ThemeSwitch() {
+// `compact` is the collapsed sidebar's form: one round button showing the
+// current theme, with the same switch semantics and shortcut.
+export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const hydrated = useSyncExternalStore(
     subscribeToNothing,
@@ -19,6 +21,35 @@ export function ThemeSwitch() {
     () => false,
   );
   const isDark = resolvedTheme === "dark";
+
+  if (compact) {
+    return (
+      <Tooltip.Root>
+        <Tooltip.Trigger
+          render={
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hydrated ? isDark : undefined}
+              aria-label="Switch between light and dark theme"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+              className="inline-flex size-10 items-center justify-center rounded-full text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground pointer-coarse:size-11"
+            />
+          }
+        >
+          <Sun aria-hidden className="size-[18px] dark:hidden" />
+          <Moon aria-hidden className="hidden size-[18px] dark:block" />
+        </Tooltip.Trigger>
+        <Tooltip.Portal>
+          <Tooltip.Positioner side="right" sideOffset={10}>
+            <Tooltip.Popup className="rounded-full bg-primary px-3 py-1.5 text-caption text-primary-foreground shadow-raised">
+              Toggle theme (D)
+            </Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    );
+  }
 
   return (
     <div className="flex items-center gap-2">

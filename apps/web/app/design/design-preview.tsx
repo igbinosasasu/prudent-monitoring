@@ -22,6 +22,7 @@ import { SegmentedControl } from "@prudent/ui/components/segmented-control";
 import { Skeleton } from "@prudent/ui/components/skeleton";
 import { Stat, StatStrip } from "@prudent/ui/components/stat-strip";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
+import { Hash } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { ReportStatusBadge } from "@/components/report-status-badge";
@@ -187,15 +188,16 @@ export function DesignPreview() {
   return (
     <AppShell
       productName="Prudent"
+      productMark="P"
       navigation={sections.map((section) => (
         <NavItem
           key={section.id}
           href={`#${section.id}`}
+          icon={<Hash />}
+          label={section.label}
           current={currentSection === section.id}
           onClick={() => setCurrentSection(section.id)}
-        >
-          {section.label}
-        </NavItem>
+        />
       ))}
       footer={<ThemeSwitch />}
     >

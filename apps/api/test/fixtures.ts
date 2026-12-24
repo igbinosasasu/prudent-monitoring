@@ -112,7 +112,6 @@ export async function createTestTransactions(db: Database): Promise<void> {
     const [transaction] = await db
       .insert(transactions)
       .values({
-        reference: deal.reference,
         investeeId: await organisation(deal.investee),
         commodityId: await commodity(deal.commodity),
         title: `${deal.investee} ${deal.commodity}`,
@@ -123,8 +122,13 @@ export async function createTestTransactions(db: Database): Promise<void> {
         startsOn: "2026-01-01",
         endsOn: "2026-12-31",
       })
-      .returning({ id: transactions.id });
-    if (!transaction) throw new Error(`Could not create ${deal.reference}`);
+      .returning({ id: transactions.id, reference: transactions.reference });
+    // The database numbers references, so the deals must be created in order.
+    if (transaction?.reference !== deal.reference) {
+      throw new Error(
+        `Expected ${deal.reference}, got ${transaction?.reference}`,
+      );
+    }
 
     for (const stake of deal.stakes) {
       const [investment] = await db

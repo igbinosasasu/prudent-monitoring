@@ -6,4 +6,6 @@
 //================================================================
 export * as health from "./health/index";
 export * as me from "./me/index";
+export * as organisations from "./organisations/index";
+export * as commodities from "./commodities/index";
 export * as transactions from "./transactions/index";
