@@ -3,6 +3,7 @@
 import { Button } from "@prudent/ui/components/button";
 import { Card } from "@prudent/ui/components/card";
 import { ErrorState } from "@prudent/ui/components/error-state";
+import { FormPage } from "@prudent/ui/components/form-page";
 import { PageHeader } from "@prudent/ui/components/page-header";
 import Link from "next/link";
 import { isNotFound } from "@/features/api-errors/api-problem";
@@ -15,7 +16,7 @@ export function EditTransaction({ id }: { id: string }) {
   const back = `/prudent/transactions/${id}`;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-10">
+    <FormPage>
       <div className="flex flex-col gap-2">
         <Link
           href={back}
@@ -71,6 +72,6 @@ export function EditTransaction({ id }: { id: string }) {
       ) : (
         <TransactionForm existing={transaction.data} />
       )}
-    </div>
+    </FormPage>
   );
 }

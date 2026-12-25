@@ -14,7 +14,7 @@ import {
   Scope,
   type PrudentScope,
 } from "../access/access.decorators";
-import { EvidenceService } from "./evidence.service";
+import { EvidenceService, type EvidenceFile } from "./evidence.service";
 import type {
   AmendmentInput,
   AwaitingVerification,
@@ -169,17 +169,39 @@ export class ReportsController {
     @TypedParam("id") id: Uuid,
     @Res() response: Response,
   ): Promise<void> {
-    const file = await this.evidence.download(scope, id);
-    const asciiName = file.fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
-    response
-      .status(200)
-      .set({
-        "Content-Type": file.contentType,
-        "Content-Length": String(file.bytes.length),
-        "Content-Disposition": `attachment; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, no-store",
-      })
-      .end(Buffer.from(file.bytes));
+    send(response, await this.evidence.download(scope, id), "attachment");
   }
+
+  /**
+   * The same file and the same check, shown in the browser rather than saved.
+   * Only the four types read from the file's own bytes are ever stored, and
+   * nosniff stops a browser treating them as anything else.
+   */
+  @Roles(...ALL_ROLES)
+  @Get("evidence/:id/view")
+  async view(
+    @Scope() scope: AccessScope,
+    @TypedParam("id") id: Uuid,
+    @Res() response: Response,
+  ): Promise<void> {
+    send(response, await this.evidence.download(scope, id), "inline");
+  }
+}
+
+function send(
+  response: Response,
+  file: EvidenceFile,
+  disposition: "attachment" | "inline",
+): void {
+  const asciiName = file.fileName.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  response
+    .status(200)
+    .set({
+      "Content-Type": file.contentType,
+      "Content-Length": String(file.bytes.length),
+      "Content-Disposition": `${disposition}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(file.fileName)}`,
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    })
+    .end(Buffer.from(file.bytes));
 }

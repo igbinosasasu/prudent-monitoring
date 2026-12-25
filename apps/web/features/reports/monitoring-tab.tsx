@@ -18,13 +18,16 @@ import { useTransactionReports } from "./reports-queries";
 export function MonitoringTab({
   portal,
   transactionId,
+  completed,
 }: {
   portal: Portal;
   transactionId: string;
+  /** A completed transaction takes no new reports. */
+  completed: boolean;
 }) {
   const reports = useTransactionReports(transactionId);
   const newReport =
-    portal === "prudent" ? (
+    portal === "prudent" && !completed ? (
       <Button
         render={
           <Link href={`/prudent/transactions/${transactionId}/reports/new`} />

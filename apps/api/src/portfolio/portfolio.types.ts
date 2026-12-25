@@ -12,6 +12,8 @@ export interface PortfolioTransaction {
   investee: { id: string; name: string };
   commodity: string;
   status: "active" | "completed" | "cancelled";
+  /** When the last investment closed; null until then. */
+  completedAt: string | null;
   /** Amounts cover only the investments the person may see. */
   principalKobo: number;
   repaidKobo: number;

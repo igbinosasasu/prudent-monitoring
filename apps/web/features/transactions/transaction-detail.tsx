@@ -19,7 +19,7 @@ import {
   formatPercent,
   formatTonnes,
 } from "@prudent/ui/lib/format";
-import { Lock, Pencil } from "lucide-react";
+import { CircleCheck, Lock, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CoverMeter } from "@prudent/ui/components/cover-meter";
@@ -30,6 +30,7 @@ import { AlertList } from "@/features/risks/alert-list";
 import { coverReading } from "@/features/risks/cover-reading";
 import { NotFound } from "@/features/not-found/not-found";
 import type { Portal } from "@/features/session/portals";
+import { TransactionStatus } from "./status-filter";
 import {
   useTransaction,
   type TransactionDetail as Detail,
@@ -46,12 +47,6 @@ type Tab = (typeof TABS)[number]["value"];
 function tabFrom(value: string | null): Tab {
   return TABS.find((tab) => tab.value === value)?.value ?? "overview";
 }
-
-const STATUS_LABELS: Record<Detail["status"], string> = {
-  active: "Active",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
 
 const MILESTONE_STATES: Record<
   Detail["milestones"][number]["state"],
@@ -136,7 +131,10 @@ export function TransactionDetail({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="text-page-title">{detail.title}</h1>
-              <Badge variant="outline">{STATUS_LABELS[detail.status]}</Badge>
+              <TransactionStatus
+                status={detail.status}
+                completedAt={detail.completedAt}
+              />
             </div>
             <p className="text-body text-muted-foreground">
               {detail.reference} · {detail.investee.name} ·{" "}
@@ -144,6 +142,7 @@ export function TransactionDetail({
             </p>
           </div>
           {portal === "prudent" &&
+            detail.status === "active" &&
             (detail.termsLocked ? (
               <p className="flex max-w-xs items-center gap-2 text-caption text-muted-foreground">
                 <Lock aria-hidden className="size-4 shrink-0" />
@@ -162,6 +161,17 @@ export function TransactionDetail({
               </Button>
             ))}
         </div>
+        {detail.status === "completed" && (
+          <p className="flex items-start gap-2 rounded-inner bg-secondary px-4 py-3 text-body">
+            <CircleCheck
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0 text-success"
+            />
+            Every investment is closed, so this transaction is completed. It can
+            still be read, but it takes no new reports, repayments,
+            recommendations or changes to its terms.
+          </p>
+        )}
       </header>
 
       <StatStrip>
@@ -235,7 +245,11 @@ export function TransactionDetail({
         </PageTabs>
         {tab === "overview" && <OverviewTab detail={detail} />}
         {tab === "monitoring" && (
-          <MonitoringTab portal={portal} transactionId={id} />
+          <MonitoringTab
+            portal={portal}
+            transactionId={id}
+            completed={detail.status === "completed"}
+          />
         )}
         {tab === "money" && <MoneyTab detail={detail} portal={portal} />}
         {tab === "risks" && <AlertList portal={portal} transactionId={id} />}

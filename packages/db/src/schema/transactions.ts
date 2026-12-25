@@ -68,6 +68,8 @@ export const transactions = pgTable(
     startsOn: date({ mode: "string" }).notNull(),
     endsOn: date({ mode: "string" }).notNull(),
     status: transactionStatus().notNull().default("active"),
+    // Set in the same database transaction that closes the last investment.
+    completedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -96,6 +98,10 @@ export const transactions = pgTable(
       sql`${t.shortfallThresholdBps} between 1 and 10000`,
     ),
     check("transactions_dates_in_order", sql`${t.endsOn} >= ${t.startsOn}`),
+    check(
+      "transactions_completed_at_matches_status",
+      sql`(${t.status} = 'completed') = (${t.completedAt} is not null)`,
+    ),
   ],
 );
 

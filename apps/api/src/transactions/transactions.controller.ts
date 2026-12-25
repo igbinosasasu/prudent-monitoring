@@ -1,4 +1,4 @@
-import { TypedBody, TypedParam, TypedRoute } from "@nestia/core";
+import { TypedBody, TypedParam, TypedQuery, TypedRoute } from "@nestia/core";
 import { Controller } from "@nestjs/common";
 import type { tags } from "typia";
 import {
@@ -9,6 +9,8 @@ import {
 import { Roles, Scope } from "../access/access.decorators";
 import type {
   CreateTransactionInput,
+  PastDeal,
+  PastDealQuery,
   TransactionDetail,
   TransactionSummary,
   UpdateTransactionInput,
@@ -24,6 +26,13 @@ export class TransactionsController {
   @TypedRoute.Get()
   list(@Scope() scope: AccessScope): Promise<TransactionSummary[]> {
     return this.transactions.list(scope);
+  }
+
+  // Declared before :id, so "past-deals" is never read as an id.
+  @Roles(...PRUDENT_ROLES)
+  @TypedRoute.Get("past-deals")
+  pastDeals(@TypedQuery() query: PastDealQuery): Promise<PastDeal[]> {
+    return this.transactions.pastDeals(query.investeeId);
   }
 
   @Roles(...ALL_ROLES)

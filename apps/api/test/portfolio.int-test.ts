@@ -1,12 +1,13 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import {
+  auditEvents,
   commodities,
   createDatabase,
   organisations,
   transactions,
 } from "@prudent/db";
 import { testDatabaseUrl } from "@prudent/db/testing";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import request from "supertest";
 import type { App } from "supertest/types";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -444,5 +445,152 @@ describe("risks over time", () => {
       `/recommendations/${recommendation.id}/complete`,
     );
     expect(again.status).toBe(409);
+  });
+});
+
+describe("finishing a transaction", () => {
+  const COMPLETED =
+    "This transaction is completed: every investment is closed, so it takes no new reports, repayments, recommendations or changes to its terms.";
+
+  async function publishShortfall(transactionId: string) {
+    const written = await call(
+      "analyst",
+      "post",
+      `/transactions/${transactionId}/reports`,
+      {
+        title: "December visit",
+        visitedOn: "2026-12-20",
+        findings: "80 tonnes in the Kano warehouse.",
+        procuredVolumeKg: 80_000,
+        soldVolumeKg: 0,
+        milestones: [],
+      },
+    );
+    expect(written.status).toBe(201);
+    const reportId: string = written.body.id;
+    for (const [who, action] of [
+      ["analyst", "submit"],
+      ["verifier", "verify"],
+      ["verifier", "publish"],
+    ] as const) {
+      const moved = await call(who, "post", `/reports/${reportId}/${action}`);
+      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+    }
+  }
+
+  async function status(transactionId: string) {
+    const [row] = await database.db
+      .select({
+        status: transactions.status,
+        completedAt: transactions.completedAt,
+      })
+      .from(transactions)
+      .where(eq(transactions.id, transactionId));
+    return row;
+  }
+
+  function close(investmentId: string) {
+    return call("analyst", "post", `/investments/${investmentId}/close`);
+  }
+
+  it("closing the last of two investments completes the transaction, the first does not", async () => {
+    const detail = await newTransaction({
+      investors: ["Investor A", "Investor B"],
+    });
+    await publishShortfall(detail.id);
+    const a = investmentOf(detail, "Investor A");
+    const b = investmentOf(detail, "Investor B");
+
+    await repay(a.id, 100);
+    expect((await close(a.id)).status).toBe(201);
+    expect(await status(detail.id)).toEqual({
+      status: "active",
+      completedAt: null,
+    });
+
+    await repay(b.id, 30);
+    const last = await close(b.id);
+    expect(last.status).toBe(201);
+    expect(last.body.status).toBe("completed");
+    expect(last.body.completedAt).not.toBeNull();
+    expect((await status(detail.id))?.status).toBe("completed");
+
+    const alerts = await call(
+      "analyst",
+      "get",
+      `/transactions/${detail.id}/alerts`,
+    );
+    expect(alerts.body.length).toBeGreaterThan(0);
+    expect(
+      alerts.body.every(
+        (alert: { status: string }) => alert.status === "resolved",
+      ),
+    ).toBe(true);
+    const audited = await database.db
+      .select({ actorId: auditEvents.actorId })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.action, "transaction.completed"),
+          eq(auditEvents.entityId, detail.id),
+        ),
+      );
+    expect(audited).toHaveLength(1);
+
+    const listed = await call("investorA", "get", "/transactions");
+    expect(
+      listed.body.find((row: { id: string }) => row.id === detail.id),
+    ).toMatchObject({ status: "completed" });
+  });
+
+  it("refuses a new report on a completed transaction", async () => {
+    const detail = await newTransaction();
+    const investment = investmentOf(detail);
+    await repay(investment.id, 100);
+    await close(investment.id);
+
+    const report = await call(
+      "analyst",
+      "post",
+      `/transactions/${detail.id}/reports`,
+      {
+        title: "Late visit",
+        visitedOn: "2026-12-20",
+        findings: "Nothing left in store.",
+        procuredVolumeKg: 100_000,
+        soldVolumeKg: 100_000,
+        milestones: [],
+      },
+    );
+    expect(report.status).toBe(409);
+    expect(report.body.message).toBe(COMPLETED);
+    const terms = await call("analyst", "patch", `/transactions/${detail.id}`, {
+      location: "Zaria",
+    });
+    expect(terms.status).toBe(409);
+    expect(terms.body.message).toBe(COMPLETED);
+    const repayment = await repay(investment.id, 1);
+    expect(repayment.status).toBe(409);
+    expect(repayment.body.message).toBe(COMPLETED);
+  });
+
+  it("refuses to close the last investment while a report is unfinished", async () => {
+    const detail = await newTransaction();
+    const investment = investmentOf(detail);
+    await repay(investment.id, 100);
+    await call("analyst", "post", `/transactions/${detail.id}/reports`, {
+      title: "Final count",
+      visitedOn: "2026-12-20",
+      findings: "Counting the last bags.",
+      procuredVolumeKg: 100_000,
+      soldVolumeKg: 100_000,
+      milestones: [],
+    });
+    const refused = await close(investment.id);
+    expect(refused.status).toBe(409);
+    expect(refused.body.message).toBe(
+      'This is the last open investment, and closing it completes the transaction. Publish "Final count" first.',
+    );
+    expect((await status(detail.id))?.status).toBe("active");
   });
 });

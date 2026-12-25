@@ -1,3 +1,4 @@
+import { FormPage } from "@prudent/ui/components/form-page";
 import { PageHeader } from "@prudent/ui/components/page-header";
 import { DraftEditor } from "@/features/reports/report-form";
 
@@ -10,12 +11,12 @@ export default async function EditDraftPage({
 }) {
   const { id, reportId } = await params;
   return (
-    <div className="flex flex-col gap-10">
+    <FormPage>
       <PageHeader
         title="Edit draft"
         description="Only the author changes a draft. Submit it from the report page when it is ready."
       />
       <DraftEditor transactionId={id} reportId={reportId} />
-    </div>
+    </FormPage>
   );
 }

@@ -46,6 +46,7 @@ export class PortfolioService {
         investee: detail.investee,
         commodity: detail.commodity.name,
         status: detail.status,
+        completedAt: detail.completedAt,
         principalKobo: investorExposure(
           detail.investments.map((i) => i.principalKobo),
         ),

@@ -50,6 +50,13 @@
       "when": 1798156042899,
       "tag": "0006_soybean_price_lag",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798162748143,
+      "tag": "0007_transaction_completion",
+      "breakpoints": true
     }
   ]
 }

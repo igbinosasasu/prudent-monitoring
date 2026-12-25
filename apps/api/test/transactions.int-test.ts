@@ -422,3 +422,114 @@ describe("organisations", () => {
     expect(response.status).toBe(403);
   });
 });
+
+describe("choosing people", () => {
+  function search(kind: string, text: string) {
+    return request(server)
+      .get(
+        `/api/organisations/search?kind=${kind}&text=${encodeURIComponent(text)}`,
+      )
+      .set("cookie", cookies.analyst!);
+  }
+
+  it("finds an investee by part of its name and returns at most 20", async () => {
+    for (let index = 1; index <= 22; index += 1) {
+      const created = await request(server)
+        .post("/api/organisations")
+        .set("origin", WEB_ORIGIN)
+        .set("cookie", cookies.analyst!)
+        .send({
+          kind: "investee",
+          name: `Zinder Farm ${String(index).padStart(2, "0")}`,
+          sector: "Agriculture",
+          location: "Kano",
+          contactName: "Musa Ali",
+          contactEmail: `zinder${index}@farm.example`,
+        });
+      expect(created.status).toBe(201);
+    }
+    const many = await search("investee", "inder far");
+    expect(many.status).toBe(200);
+    expect(many.body.total).toBe(22);
+    expect(many.body.matches).toHaveLength(20);
+    expect(many.body.matches[0]).toMatchObject({
+      name: "Zinder Farm 01",
+      sector: "Agriculture",
+      location: "Kano",
+    });
+
+    const one = await search("investee", "ALPHA");
+    expect(
+      one.body.matches.map((match: { name: string }) => match.name),
+    ).toEqual(["Alpha Commodities"]);
+    const investorsOnly = await search("investor", "alpha");
+    expect(investorsOnly.body).toEqual({ matches: [], total: 0 });
+    const wildcard = await search("investee", "%");
+    expect(wildcard.body.total).toBe(0);
+  });
+
+  it("is for Prudent only", async () => {
+    const response = await request(server)
+      .get("/api/organisations/search?kind=investee&text=a")
+      .set("cookie", cookies.investorA!);
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("starting from a past deal", () => {
+  it("using a past deal copies no amount, price or date", async () => {
+    const title = `Past deal ${Math.random().toString(36).slice(2, 8)}`;
+    expect((await post(cookies.analyst!, alphaSesame(title))).status).toBe(201);
+
+    const response = await request(server)
+      .get(`/api/transactions/past-deals?investeeId=${ids.alpha}`)
+      .set("cookie", cookies.analyst!);
+    expect(response.status).toBe(200);
+    expect(response.body.length).toBeLessThanOrEqual(5);
+    const deal = response.body.find(
+      (found: { title: string }) => found.title === title,
+    );
+    expect(deal).toMatchObject({
+      commodity: { name: "Sesame" },
+      startsOn: "2027-01-01",
+      investors: [{ name: "Investor A" }],
+    });
+    expect(deal.copy).toEqual({
+      commodityId: ids.sesame,
+      investorIds: [ids.investorA],
+      location: "Kano",
+      activity: "Buy sesame from Kano farmers, clean it and sell to exporters.",
+      shortfallThresholdBps: 1_000,
+      milestoneTitles: ["First 100 tonnes in store", "All sesame sold"],
+    });
+    const copied = JSON.stringify(deal.copy);
+    for (const agreedAgain of [
+      "10000000000",
+      "140000050",
+      "180000000",
+      "500000",
+      "2027-",
+    ]) {
+      expect(copied).not.toContain(agreedAgain);
+    }
+  });
+
+  it("returns nothing for an investee with no deals", async () => {
+    const created = await request(server)
+      .post("/api/organisations")
+      .set("origin", WEB_ORIGIN)
+      .set("cookie", cookies.analyst!)
+      .send({
+        kind: "investee",
+        name: "Brand New Traders",
+        sector: "Agriculture",
+        location: "Jos",
+        contactName: "Ada Obi",
+        contactEmail: "ada@new.example",
+      });
+    const response = await request(server)
+      .get(`/api/transactions/past-deals?investeeId=${created.body.id}`)
+      .set("cookie", cookies.analyst!);
+    expect(response.body).toEqual([]);
+  });
+});

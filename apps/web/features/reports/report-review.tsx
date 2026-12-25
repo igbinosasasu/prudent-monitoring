@@ -13,26 +13,23 @@ import {
 import { TextAreaField } from "@prudent/ui/components/text-field";
 import {
   formatDate,
-  formatFileSize,
   formatPercent,
   formatTonnes,
 } from "@prudent/ui/lib/format";
-import { Download, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { apiProblem, isNotFound } from "@/features/api-errors/api-problem";
 import { ConfirmDialog } from "@/features/forms/confirm-dialog";
 import { NotFound } from "@/features/not-found/not-found";
 import { alertSentence } from "@/features/risks/alert-list";
 import { coverReading } from "@/features/risks/cover-reading";
 import type { Portal } from "@/features/session/portals";
+import { EvidenceList } from "./evidence-list";
 import { ReportStatus } from "./report-status";
+import { ReportTimeline } from "./report-timeline";
 import {
-  evidenceDownloadPath,
-  useAddEvidence,
   usePublishPreview,
-  useRemoveEvidence,
   useReport,
   useReportStep,
   type PublishPreview,
@@ -40,13 +37,6 @@ import {
   type ReportVersion,
   type WorkflowStep,
 } from "./reports-queries";
-
-const FILE_TYPES: Record<string, string> = {
-  "application/pdf": "PDF",
-  "image/jpeg": "JPEG",
-  "image/png": "PNG",
-  "image/webp": "WebP",
-};
 
 /** One report, as its reader may see it. Shared by all three portals. */
 export function ReportReview({
@@ -123,6 +113,9 @@ export function ReportReview({
           <h1 className="text-page-title">{detail.title}</h1>
           <ReportStatus status={shown.status} />
           {detail.current && <Badge variant="outline">Current</Badge>}
+          {detail.round !== null && detail.round > 1 && (
+            <Badge variant="warning">Round {detail.round}</Badge>
+          )}
         </div>
         <p className="text-body text-muted-foreground">
           Visited {formatDate(detail.visitedOn)} · Version {shown.version} by{" "}
@@ -175,6 +168,7 @@ export function ReportReview({
               </ol>
             </div>
           </Card>
+          <ReportTimeline history={detail.history} />
         </aside>
       </div>
     </div>
@@ -255,125 +249,17 @@ function VersionReading({
             />
           )}
         </section>
-        <EvidenceSection
-          reportId={detail.id}
-          version={version}
-          canEdit={canEditEvidence}
-        />
+        <section className="flex flex-col gap-3">
+          <h2 className="text-section-title">Evidence</h2>
+          {canEditEvidence && (
+            <p className="text-caption text-muted-foreground">
+              Add or remove files by editing the draft.
+            </p>
+          )}
+          <EvidenceList files={version.evidence} />
+        </section>
       </article>
     </Card>
-  );
-}
-
-function EvidenceSection({
-  reportId,
-  version,
-  canEdit,
-}: {
-  reportId: string;
-  version: ReportVersion;
-  canEdit: boolean;
-}) {
-  const add = useAddEvidence(reportId);
-  const remove = useRemoveEvidence(reportId);
-  const input = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  async function upload(file: File | undefined) {
-    if (!file) return;
-    setProblem(null);
-    try {
-      await add.mutateAsync(file);
-    } catch (error) {
-      const found = apiProblem(error);
-      setProblem(found.fields.file ?? found.message);
-    } finally {
-      if (input.current) input.current.value = "";
-    }
-  }
-
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-section-title">Evidence</h2>
-        {canEdit && (
-          <>
-            <input
-              ref={input}
-              type="file"
-              accept="application/pdf,image/jpeg,image/png,image/webp"
-              className="sr-only"
-              id="evidence-file"
-              aria-describedby="evidence-help"
-              onChange={(event) => void upload(event.target.files?.[0])}
-            />
-            <Button
-              variant="secondary"
-              disabled={add.isPending}
-              onClick={() => input.current?.click()}
-            >
-              <Upload aria-hidden className="size-4" />
-              {add.isPending ? "Uploading" : "Add a file"}
-            </Button>
-          </>
-        )}
-      </div>
-      {canEdit && (
-        <p id="evidence-help" className="text-caption text-muted-foreground">
-          PDF, JPEG, PNG or WebP, up to 4 MB. The server checks the file itself,
-          not its name.
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="text-body text-destructive">
-          {problem}
-        </p>
-      )}
-      {version.evidence.length === 0 ? (
-        <p className="text-body text-muted-foreground">No files attached.</p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {version.evidence.map((file) => (
-            <li
-              key={file.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-inner bg-secondary px-4 py-3"
-            >
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-body">{file.fileName}</span>
-                <span className="text-caption text-muted-foreground">
-                  {FILE_TYPES[file.contentType] ?? file.contentType} ·{" "}
-                  {formatFileSize(file.sizeBytes)}
-                </span>
-                <span className="font-mono text-caption break-all text-muted-foreground">
-                  SHA-256 {file.sha256}
-                </span>
-              </span>
-              <span className="flex gap-2">
-                <Button
-                  variant="quiet"
-                  render={<a href={evidenceDownloadPath(file.id)} download />}
-                  aria-label={`Download ${file.fileName}`}
-                >
-                  <Download aria-hidden className="size-4" />
-                  Download
-                </Button>
-                {canEdit && (
-                  <Button
-                    variant="destructive"
-                    disabled={remove.isPending}
-                    aria-label={`Remove ${file.fileName}`}
-                    onClick={() => remove.mutate(file.id)}
-                  >
-                    <Trash2 aria-hidden className="size-4" />
-                    Remove
-                  </Button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   );
 }
 

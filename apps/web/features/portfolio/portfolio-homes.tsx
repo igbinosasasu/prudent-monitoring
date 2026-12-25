@@ -16,10 +16,16 @@ import {
 import { Stat, StatStrip } from "@prudent/ui/components/stat-strip";
 import { formatDate, formatTonnes } from "@prudent/ui/lib/format";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { AwaitingVerification } from "@/features/reports/awaiting-verification";
 import { useAwaitingVerification } from "@/features/reports/reports-queries";
 import { coverReading } from "@/features/risks/cover-reading";
+import {
+  byStatus,
+  StatusFilter,
+  TransactionStatus,
+  type StatusChoice,
+} from "@/features/transactions/status-filter";
 import { ActivityList } from "./activity-list";
 import {
   usePortfolio,
@@ -140,12 +146,46 @@ function alertsCell(row: PortfolioTransaction) {
 
 function transactionCell(row: PortfolioTransaction) {
   return (
-    <span className="flex flex-col">
+    <span className="flex flex-col items-start gap-0.5">
       <span>{row.title}</span>
       <span className="text-caption text-muted-foreground">
         {row.reference} · {row.investee.name}
       </span>
+      {row.status !== "active" && (
+        <TransactionStatus status={row.status} completedAt={row.completedAt} />
+      )}
     </span>
+  );
+}
+
+type TableProps = ComponentProps<typeof DataTable<PortfolioTransaction>>;
+
+/** A home's transactions, with All, Active and Completed to choose from. */
+function TransactionsTable({
+  rows,
+  ...table
+}: Omit<TableProps, "caption" | "getRowKey">) {
+  const [showing, setShowing] = useState<StatusChoice>("all");
+  const shown = byStatus(rows, showing);
+  return (
+    <div className="flex flex-col gap-4">
+      <StatusFilter value={showing} onChange={setShowing} />
+      {shown.length === 0 ? (
+        <Card>
+          <EmptyState
+            title={`No ${showing} transactions`}
+            description="Choose All to see every transaction."
+          />
+        </Card>
+      ) : (
+        <DataTable
+          caption="Your transactions"
+          rows={shown}
+          getRowKey={(row) => row.id}
+          {...table}
+        />
+      )}
+    </div>
   );
 }
 
@@ -257,10 +297,8 @@ export function InvestorHome() {
             title="Transactions"
             link={{ href: "/investor/alerts", label: "Alerts" }}
           >
-            <DataTable
-              caption="Your transactions"
+            <TransactionsTable
               rows={portfolio.transactions}
-              getRowKey={(row) => row.id}
               getRowLink={(row) => (
                 <Link href={`/investor/transactions/${row.id}`} />
               )}
@@ -430,10 +468,8 @@ export function InvesteeHome() {
               )}
             </Section>
             <Section title="Transactions">
-              <DataTable
-                caption="Your transactions"
+              <TransactionsTable
                 rows={portfolio.transactions}
-                getRowKey={(row) => row.id}
                 getRowLink={(row) => (
                   <Link href={`/investee/transactions/${row.id}`} />
                 )}

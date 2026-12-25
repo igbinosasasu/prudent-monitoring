@@ -9,6 +9,8 @@ import {
   lagosToday,
   reportPermissions,
   reportProblems,
+  reportTimeline,
+  submissionRound,
   type Permission,
   type ReportAction,
 } from "@prudent/domain";
@@ -20,6 +22,7 @@ import type { FieldProblem } from "../http/error-body";
 import { InvalidFieldsException } from "../http/invalid-fields";
 import { RisksService } from "../risks/risks.service";
 import { TransactionsRepository } from "../transactions/transactions.repository";
+import { COMPLETED, refuseWhenCompleted } from "../transactions/completed";
 import type {
   ActionState,
   AmendmentInput,
@@ -29,6 +32,7 @@ import type {
   ReportActions,
   ReportContentInput,
   ReportDetail,
+  ReportEvent,
   ReportSummary,
   ReportVersionView,
   SendBackInput,
@@ -114,6 +118,7 @@ export class ReportsService {
       if (!(await this.transactions.find(tx, scope, transactionId))) {
         throw new NotFoundException(TRANSACTION_NOT_FOUND);
       }
+      await refuseWhenCompleted(tx, this.transactions, transactionId);
       await this.checkContent(tx, transactionId, input.visitedOn, input);
       const id = await this.reports.createReport(tx, {
         transactionId,
@@ -378,6 +383,7 @@ export class ReportsService {
       const report = await this.reports.find(tx, scope, reportId);
       if (!report) throw new NotFoundException(REPORT_NOT_FOUND);
       await this.transactions.lockForChange(tx, report.transaction.id);
+      await refuseWhenCompleted(tx, this.transactions, report.transaction.id);
       const { versions, permissions } = await this.state(tx, scope, reportId);
       requirePermission(permissions.amend);
       const published = versions.find(
@@ -508,7 +514,7 @@ export class ReportsService {
         procuredVolumeKg: version.procuredVolumeKg,
         soldVolumeKg: version.soldVolumeKg,
         amendmentReason: version.amendmentReason,
-        returnNote: version.returnNote,
+        returnNote: scope.party === "prudent" ? version.returnNote : null,
         author: version.author,
         verifier: version.verifier,
         createdAt: version.createdAt.toISOString(),
@@ -536,8 +542,45 @@ export class ReportsService {
       })),
       actions:
         scope.party === "prudent"
-          ? actionsView(permissionsFor(scope, versions))
+          ? actionsView(
+              permissionsFor(scope, versions),
+              report.transaction.status === "completed",
+            )
           : null,
+      ...(scope.party === "prudent"
+        ? await this.prudentHistory(executor, reportId, versions)
+        : { history: publishedHistory(versions), round: null }),
+    };
+  }
+
+  private async prudentHistory(
+    executor: DatabaseExecutor,
+    reportId: string,
+    versions: readonly VersionRecord[],
+  ): Promise<Pick<ReportDetail, "history" | "round">> {
+    const trail = (await this.reports.trail(executor, reportId)).flatMap(
+      (row) => {
+        const version = row.details["version"];
+        return typeof version === "number" ? [{ ...row, version }] : [];
+      },
+    );
+    const unfinished = versions.find(isUnfinished);
+    const round = unfinished ? submissionRound(trail, unfinished.version) : 0;
+    return {
+      history: reportTimeline(trail).map((entry) => ({
+        kind: entry.kind,
+        version: entry.version,
+        at: entry.at.toISOString(),
+        by:
+          entry.actorId && entry.actorName
+            ? { id: entry.actorId, name: entry.actorName }
+            : null,
+        round: entry.round,
+        note: textOf(
+          entry.details[entry.kind === "sent_back" ? "note" : "reason"],
+        ),
+      })),
+      round: round > 0 ? round : null,
     };
   }
 
@@ -647,6 +690,7 @@ function requirePermission(permission: Permission): void {
 
 function actionsView(
   permissions: Record<ReportAction, Permission>,
+  completed: boolean,
 ): ReportActions {
   const view = (permission: Permission): ActionState =>
     permission.allowed
@@ -659,6 +703,53 @@ function actionsView(
     sendBack: view(permissions.sendBack),
     publish: view(permissions.publish),
     preview: view(permissions.preview),
-    amend: view(permissions.amend),
+    amend: completed
+      ? { allowed: false, reason: COMPLETED }
+      : view(permissions.amend),
   };
+}
+
+/**
+ * What investors and investees may know of a report's history, built from
+ * the published versions they already receive: never notes or rounds.
+ */
+function publishedHistory(versions: readonly VersionRecord[]): ReportEvent[] {
+  return [...versions].reverse().flatMap((version): ReportEvent[] => [
+    {
+      kind: version.version === 1 ? "created" : "amendment_started",
+      version: version.version,
+      at: version.createdAt.toISOString(),
+      by: version.author,
+      round: null,
+      note: version.amendmentReason,
+    },
+    ...(version.verifier && version.verifiedAt
+      ? [
+          {
+            kind: "verified" as const,
+            version: version.version,
+            at: version.verifiedAt.toISOString(),
+            by: version.verifier,
+            round: null,
+            note: null,
+          },
+        ]
+      : []),
+    ...(version.publishedAt
+      ? [
+          {
+            kind: "published" as const,
+            version: version.version,
+            at: version.publishedAt.toISOString(),
+            by: null,
+            round: null,
+            note: null,
+          },
+        ]
+      : []),
+  ]);
+}
+
+function textOf(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
 }

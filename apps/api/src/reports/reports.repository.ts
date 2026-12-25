@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import {
+  auditEvents,
   evidence,
   milestones,
   monitoringReports,
@@ -34,6 +35,7 @@ export interface ReportRecord {
     plannedVolumeKg: number;
     shortfallThresholdBps: number;
     updatedAt: Date;
+    status: "active" | "completed" | "cancelled";
   };
 }
 
@@ -104,6 +106,7 @@ export class ReportsRepository {
           plannedVolumeKg: transactions.plannedVolumeKg,
           shortfallThresholdBps: transactions.shortfallThresholdBps,
           updatedAt: transactions.updatedAt,
+          status: transactions.status,
         },
       })
       .from(monitoringReports)
@@ -119,6 +122,30 @@ export class ReportsRepository {
         ),
       );
     return row ?? null;
+  }
+
+  /**
+   * The report's workflow events, oldest first. Prudent only: they hold
+   * sent-back notes and rounds, which never leave Prudent.
+   */
+  trail(executor: DatabaseExecutor, reportId: string) {
+    return executor
+      .select({
+        action: auditEvents.action,
+        details: auditEvents.details,
+        at: auditEvents.createdAt,
+        actorId: user.id,
+        actorName: user.name,
+      })
+      .from(auditEvents)
+      .leftJoin(user, eq(user.id, auditEvents.actorId))
+      .where(
+        and(
+          eq(auditEvents.entityType, "monitoring_report"),
+          eq(auditEvents.entityId, reportId),
+        ),
+      )
+      .orderBy(asc(auditEvents.createdAt), asc(auditEvents.id));
   }
 
   /** Newest first. */

@@ -11,7 +11,18 @@ import {
   transactions,
   type DatabaseExecutor,
 } from "@prudent/db";
-import { and, asc, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import {
   visibleInvestments,
   visibleTransactions,
@@ -34,6 +45,7 @@ export interface TransactionRecord {
   startsOn: string;
   endsOn: string;
   status: TransactionStatus;
+  completedAt: Date | null;
   plannedVolumeKg: number;
   procurementPriceKoboPerTonne: number | null;
   projectedSalePriceKoboPerTonne: number | null;
@@ -172,6 +184,118 @@ export class TransactionsRepository {
       )
       .limit(1);
     return row !== undefined;
+  }
+
+  async isCompleted(
+    executor: DatabaseExecutor,
+    transactionId: string,
+  ): Promise<boolean> {
+    const [row] = await executor
+      .select({ status: transactions.status })
+      .from(transactions)
+      .where(eq(transactions.id, transactionId));
+    return row?.status === "completed";
+  }
+
+  async openInvestmentCount(
+    executor: DatabaseExecutor,
+    transactionId: string,
+  ): Promise<number> {
+    const [row] = await executor
+      .select({ open: count() })
+      .from(investments)
+      .where(
+        and(
+          eq(investments.transactionId, transactionId),
+          isNull(investments.closedAt),
+        ),
+      );
+    return row?.open ?? 0;
+  }
+
+  /** Titles of reports with a version still being written or checked. */
+  async unfinishedReportTitles(
+    executor: DatabaseExecutor,
+    transactionId: string,
+  ): Promise<string[]> {
+    const rows = await executor
+      .selectDistinct({ title: monitoringReports.title })
+      .from(reportVersions)
+      .innerJoin(
+        monitoringReports,
+        eq(monitoringReports.id, reportVersions.reportId),
+      )
+      .where(
+        and(
+          eq(monitoringReports.transactionId, transactionId),
+          inArray(reportVersions.status, ["draft", "in_review", "verified"]),
+        ),
+      );
+    return rows.map((row) => row.title);
+  }
+
+  async complete(
+    executor: DatabaseExecutor,
+    transactionId: string,
+  ): Promise<void> {
+    const now = new Date();
+    await executor
+      .update(transactions)
+      .set({ status: "completed", completedAt: now, updatedAt: now })
+      .where(eq(transactions.id, transactionId));
+  }
+
+  /** An investee's newest transactions first, with what a new deal may copy. */
+  async pastDeals(investeeId: string, limit: number) {
+    const { db } = this.connection;
+    const deals = await db
+      .select({
+        id: transactions.id,
+        reference: transactions.reference,
+        title: transactions.title,
+        commodity: { id: commodities.id, name: commodities.name },
+        startsOn: transactions.startsOn,
+        status: transactions.status,
+        location: transactions.location,
+        activity: transactions.activity,
+        shortfallThresholdBps: transactions.shortfallThresholdBps,
+      })
+      .from(transactions)
+      .innerJoin(commodities, eq(commodities.id, transactions.commodityId))
+      .where(eq(transactions.investeeId, investeeId))
+      .orderBy(desc(transactions.startsOn), desc(transactions.createdAt))
+      .limit(limit);
+    if (deals.length === 0) return [];
+    const ids = deals.map((deal) => deal.id);
+    const [investors, titles] = await Promise.all([
+      db
+        .select({
+          transactionId: investments.transactionId,
+          id: organisations.id,
+          name: organisations.name,
+        })
+        .from(investments)
+        .innerJoin(organisations, eq(organisations.id, investments.investorId))
+        .where(inArray(investments.transactionId, ids))
+        .orderBy(asc(investments.createdAt), asc(investments.id)),
+      db
+        .select({
+          transactionId: milestones.transactionId,
+          title: milestones.title,
+        })
+        .from(milestones)
+        .where(inArray(milestones.transactionId, ids))
+        .orderBy(asc(milestones.position)),
+    ]);
+    return deals.map((deal) => ({
+      ...deal,
+      investors: investors
+        .filter((row) => row.transactionId === deal.id)
+        .map(({ id, name }) => ({ id, name })),
+      milestoneTitles: titles
+        .filter((row) => row.transactionId === deal.id)
+        .map((row) => row.title),
+    }));
   }
 
   /**
@@ -337,6 +461,7 @@ export class TransactionsRepository {
         startsOn: transactions.startsOn,
         endsOn: transactions.endsOn,
         status: transactions.status,
+        completedAt: transactions.completedAt,
         plannedVolumeKg: transactions.plannedVolumeKg,
         procurementPriceKoboPerTonne: transactions.procurementPriceKobo,
         projectedSalePriceKoboPerTonne: transactions.projectedSalePriceKobo,

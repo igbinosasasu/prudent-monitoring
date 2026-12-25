@@ -45,7 +45,10 @@ The live password is shared privately. Every account below uses it.
    the Risks tab, then record a repayment in the Money tab and watch the
    outstanding figure fall. Edit terms is gone now that a report is published.
    Activity lists every step, by whom and when. Prices shows the IMF series
-   with its chart.
+   with its chart. Then press New transaction and type "alp" in Investee:
+   Alpha's last deals appear, and "Use this deal" fills in the investors,
+   commodity and milestones but never an amount, price or date. Type a
+   principal and prices to watch the plan estimate and its warnings.
 5. **Horizon** (2 min). The investee sees the published report, the alert,
    the recommendation and the repayment, and on Access, which investors can
    see its records and until when.
@@ -122,7 +125,15 @@ has invested in, including closed investments, with its own outstanding
 principal only. A record outside someone's view answers 404, exactly as if it
 did not exist. Requests that change data are accepted only from `WEB_ORIGIN`.
 
-Only Prudent records repayments, reversals, closings and recommendations. An
+Only Prudent records repayments, reversals, closings and recommendations.
+Closing the last open investment completes the transaction in the same
+database transaction: its open alerts are resolved, it is audited, and from
+then on it takes no new reports, repayments, recommendations or changes to its
+terms. The last investment cannot be closed while a report on it is
+unfinished. Evidence is viewed through `/api/evidence/:id/view`, with the same
+access check as download: an investor or investee sees only files on published
+versions of its own transactions. Report history outside Prudent shows only
+published facts, never a sent-back note or a round number. An
 investor sees only its own repayments; the investee sees every repayment on its
 transactions. Both read every recommendation on the alerts they can see. Risks
 are re-checked when the API starts and every hour, so an overdue milestone

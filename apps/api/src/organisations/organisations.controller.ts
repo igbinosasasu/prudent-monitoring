@@ -6,7 +6,9 @@ import { Roles, Scope } from "../access/access.decorators";
 import type {
   CreateOrganisationInput,
   Organisation,
+  OrganisationMatches,
   OrganisationQuery,
+  OrganisationSearch,
   UpdateOrganisationInput,
 } from "./organisation.types";
 import { OrganisationsService } from "./organisations.service";
@@ -19,6 +21,14 @@ export class OrganisationsController {
   @TypedRoute.Get()
   list(@TypedQuery() query: OrganisationQuery): Promise<Organisation[]> {
     return this.organisations.list(query.kind);
+  }
+
+  // Declared before :id, so "search" is never read as an id.
+  @TypedRoute.Get("search")
+  search(
+    @TypedQuery() query: OrganisationSearch,
+  ): Promise<OrganisationMatches> {
+    return this.organisations.search(query);
   }
 
   @TypedRoute.Get(":id")

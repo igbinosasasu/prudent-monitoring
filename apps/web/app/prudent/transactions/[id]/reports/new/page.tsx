@@ -1,3 +1,4 @@
+import { FormPage } from "@prudent/ui/components/form-page";
 import { PageHeader } from "@prudent/ui/components/page-header";
 import { ReportForm } from "@/features/reports/report-form";
 
@@ -10,12 +11,12 @@ export default async function NewReportPage({
 }) {
   const { id } = await params;
   return (
-    <div className="flex flex-col gap-10">
+    <FormPage>
       <PageHeader
         title="New report"
         description="Record a site visit. It is saved as a draft; figures change only once a verifier publishes it."
       />
       <ReportForm transactionId={id} />
-    </div>
+    </FormPage>
   );
 }

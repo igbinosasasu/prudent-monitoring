@@ -23,6 +23,20 @@ export async function choose(page: Page, label: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
+/** Types into a search field and picks the match whose name starts the option. */
+export async function search(
+  page: Page,
+  label: string,
+  text: string,
+  name: string,
+) {
+  await page.getByLabel(label, { exact: true }).fill(text);
+  await page
+    .getByRole("option", { name: new RegExp(`^${name}`) })
+    .first()
+    .click();
+}
+
 /** Picks YYYY-MM-DD in a shared date field, through its month and year lists. */
 export async function pickDate(page: Page, label: string, isoDate: string) {
   const [year, month, day] = isoDate.split("-").map(Number);

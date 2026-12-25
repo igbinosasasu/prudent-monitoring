@@ -81,11 +81,11 @@ export function useCreateReport(transactionId: string) {
   });
 }
 
-export function useUpdateDraft(id: string) {
+export function useUpdateDraft() {
   const refresh = useRefreshAfter();
   return useMutation({
-    mutationFn: (changes: UpdateDraftInput) =>
-      api.reports.draft.updateDraft(connection, id, changes),
+    mutationFn: (input: { id: string; changes: UpdateDraftInput }) =>
+      api.reports.draft.updateDraft(connection, input.id, input.changes),
     onSuccess: refresh,
   });
 }
@@ -122,15 +122,6 @@ export function useReportStep(id: string) {
   });
 }
 
-export function useAddEvidence(id: string) {
-  const refresh = useRefreshAfter();
-  return useMutation({
-    mutationFn: (file: File) =>
-      api.reports.evidence.addEvidence(connection, id, { file }),
-    onSuccess: refresh,
-  });
-}
-
 export function useRemoveEvidence(id: string) {
   const refresh = useRefreshAfter();
   return useMutation({
@@ -143,4 +134,60 @@ export function useRemoveEvidence(id: string) {
 /** Served by the API, which checks access, as an attachment. */
 export function evidenceDownloadPath(evidenceId: string): string {
   return api.evidence.file.download.path(evidenceId);
+}
+
+/** The same access check as download, served for the browser to show. */
+export function evidenceViewPath(evidenceId: string): string {
+  return api.evidence.view.path(evidenceId);
+}
+
+/**
+ * Sends one file and reports how much has gone. The generated client uses
+ * fetch, which cannot report upload progress, so this one request uses XHR.
+ * A refusal becomes the same HttpError the client throws, so apiProblem reads
+ * it the same way.
+ */
+function sendEvidence(
+  reportId: string,
+  file: File,
+  onProgress: (fraction: number) => void,
+): Promise<void> {
+  const path = api.reports.evidence.addEvidence.path(reportId);
+  const body = new FormData();
+  body.append("file", file);
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open("POST", path);
+    request.withCredentials = true;
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
+    };
+    request.onload = () => {
+      if (request.status < 300) {
+        resolve();
+        return;
+      }
+      reject(
+        new HttpError("POST", path, request.status, {}, request.responseText),
+      );
+    };
+    // No status means the request never reached the API; apiProblem says so.
+    request.onerror = () => reject(new TypeError("Network request failed"));
+    request.send(body);
+  });
+}
+
+/** Uploads one file to a saved draft, with progress, then refreshes it. */
+export function useUploadEvidence() {
+  const queryClient = useQueryClient();
+  return async (
+    reportId: string,
+    file: File,
+    onProgress: (fraction: number) => void,
+  ) => {
+    await sendEvidence(reportId, file, onProgress);
+    await queryClient.invalidateQueries({
+      queryKey: reportQueryOptions(reportId).queryKey,
+    });
+  };
 }

@@ -6,6 +6,7 @@ import { DateField } from "@prudent/ui/components/date-field";
 import { Card } from "@prudent/ui/components/card";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { DetailsSkeleton } from "@prudent/ui/components/skeleton";
+import { AmountField } from "@prudent/ui/components/amount-field";
 import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
 import { formatDate, formatTonnes } from "@prudent/ui/lib/format";
 import Link from "next/link";
@@ -15,10 +16,14 @@ import { apiProblem } from "@/features/api-errors/api-problem";
 import { FormSection } from "@/features/forms/form-section";
 import { useFocusFirstError } from "@/features/forms/use-focus-first-error";
 import { useTransaction } from "@/features/transactions/transactions-queries";
+import { EvidenceList } from "./evidence-list";
+import { EvidenceUploads, queue, type QueuedFile } from "./evidence-uploads";
 import {
   useCreateReport,
+  useRemoveEvidence,
   useReport,
   useUpdateDraft,
+  useUploadEvidence,
   type CreateReportInput,
   type ReportDetail,
 } from "./reports-queries";
@@ -39,7 +44,7 @@ type Errors = Record<string, string>;
 const REQUIRED = "This is required.";
 
 function tonnesText(kg: number): string {
-  return formatTonnes(kg).replace(/ t$/, "").replaceAll(",", "");
+  return formatTonnes(kg).replace(/ t$/, "");
 }
 
 function readDraft(
@@ -89,7 +94,13 @@ export function ReportForm({
   const transaction = useTransaction(transactionId);
   const draftVersion = report?.versions[0];
   const create = useCreateReport(transactionId);
-  const update = useUpdateDraft(report?.id ?? "");
+  const update = useUpdateDraft();
+  const upload = useUploadEvidence();
+  const remove = useRemoveEvidence(report?.id ?? "");
+  // Set once the draft exists, so a retry or a second save goes to it.
+  const [savedId, setSavedId] = useState<string | null>(report?.id ?? null);
+  const [files, setFiles] = useState<QueuedFile[]>([]);
+  const [saving, setSaving] = useState(false);
   const headingFixed = draftVersion !== undefined && draftVersion.version > 1;
   const [draft, setDraft] = useState<Draft>(() => ({
     title: report?.title ?? "",
@@ -167,6 +178,48 @@ export function ReportForm({
     change({ completed }, stale);
   }
 
+  function changeFile(key: number, changes: Partial<QueuedFile>) {
+    setFiles((current) =>
+      current.map((queued) =>
+        queued.key === key ? { ...queued, ...changes } : queued,
+      ),
+    );
+  }
+
+  /** Uploads one file to the saved draft; true when it arrived. */
+  async function send(reportId: string, queued: QueuedFile) {
+    changeFile(queued.key, { state: "uploading", progress: 0, problem: null });
+    try {
+      await upload(reportId, queued.file, (progress) =>
+        changeFile(queued.key, { progress }),
+      );
+      changeFile(queued.key, { state: "done", progress: 1 });
+      return true;
+    } catch (error) {
+      const problem = apiProblem(error);
+      changeFile(queued.key, {
+        state: "failed",
+        problem: problem.fields.file ?? problem.message,
+      });
+      return false;
+    }
+  }
+
+  async function retry(key: number) {
+    const queued = files.find((candidate) => candidate.key === key);
+    if (!queued || savedId === null) return;
+    if (
+      (await send(savedId, queued)) &&
+      files.every((other) => other.key === key || other.state === "done")
+    ) {
+      router.push(reportPage(savedId));
+    }
+  }
+
+  function reportPage(reportId: string) {
+    return `/prudent/transactions/${transactionId}/reports/${reportId}`;
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempt((count) => count + 1);
@@ -177,24 +230,40 @@ export function ReportForm({
       setMessage("Some details need correcting.");
       return;
     }
+    setSaving(true);
+    let reportId = savedId;
     try {
-      if (report) {
-        const { title, visitedOn, ...content } = input;
-        await update.mutateAsync(
-          headingFixed ? content : { title, visitedOn, ...content },
-        );
-        router.push(back);
+      if (reportId === null) {
+        reportId = (await create.mutateAsync(input)).id;
+        setSavedId(reportId);
       } else {
-        const created = await create.mutateAsync(input);
-        router.push(
-          `/prudent/transactions/${transactionId}/reports/${created.id}`,
-        );
+        const { title, visitedOn, ...content } = input;
+        await update.mutateAsync({
+          id: reportId,
+          changes: headingFixed ? content : { title, visitedOn, ...content },
+        });
       }
     } catch (error) {
       const problem = apiProblem(error);
       setErrors(problem.fields);
       setMessage(problem.message);
+      setSaving(false);
+      return;
     }
+    // One at a time, so each file's progress means something on a slow line.
+    let failed = 0;
+    for (const queued of files) {
+      if (queued.state === "done") continue;
+      if (!(await send(reportId, queued))) failed += 1;
+    }
+    setSaving(false);
+    if (failed === 0) {
+      router.push(reportPage(reportId));
+      return;
+    }
+    setMessage(
+      `The draft is saved, but ${failed === 1 ? "one file was" : `${failed} files were`} not uploaded. Retry ${failed === 1 ? "it" : "them"} below, or remove ${failed === 1 ? "it" : "them"} and open the report.`,
+    );
   }
 
   return (
@@ -202,7 +271,7 @@ export function ReportForm({
       ref={form}
       noValidate
       onSubmit={handleSubmit}
-      className="flex max-w-[720px] flex-col gap-6"
+      className="flex flex-col gap-6"
     >
       {message && (
         <p role="alert" className="text-body text-destructive">
@@ -250,24 +319,24 @@ export function ReportForm({
         title="Volumes"
         description={`Totals to date, against ${formatTonnes(transaction.data.plannedVolumeKg)} planned.`}
       >
-        <TextField
-          label="Procured to date, tonnes"
-          inputMode="decimal"
+        <AmountField
+          label="Procured to date (t)"
+          unit="tonnes"
           value={draft.procuredTonnes}
           error={errors.procuredVolumeKg}
-          help="Up to three decimal places, for example 80 or 80.5."
-          onChange={(event) =>
-            change({ procuredTonnes: event.target.value }, ["procuredVolumeKg"])
+          help="Everything bought so far, for example 80 or 80.5."
+          onValueChange={(text) =>
+            change({ procuredTonnes: text }, ["procuredVolumeKg"])
           }
         />
-        <TextField
-          label="Sold to date, tonnes"
-          inputMode="decimal"
+        <AmountField
+          label="Sold to date (t)"
+          unit="tonnes"
           value={draft.soldTonnes}
           error={errors.soldVolumeKg}
-          help="Cannot be more than procured."
-          onChange={(event) =>
-            change({ soldTonnes: event.target.value }, ["soldVolumeKg"])
+          help="Everything sold so far, for example 20. Not more than procured."
+          onValueChange={(text) =>
+            change({ soldTonnes: text }, ["soldVolumeKg"])
           }
         />
       </FormSection>
@@ -327,12 +396,47 @@ export function ReportForm({
         </ul>
       </FormSection>
 
+      <FormSection
+        title="Evidence"
+        description="Photos and documents that back up what the visit found."
+      >
+        {draftVersion && draftVersion.evidence.length > 0 && (
+          <EvidenceList
+            files={draftVersion.evidence}
+            removing={remove.isPending}
+            onRemove={(file) => remove.mutate(file.id)}
+          />
+        )}
+        <EvidenceUploads
+          files={files}
+          canRetry={savedId !== null}
+          onAdd={(chosen) =>
+            setFiles((current) => [...current, ...queue(chosen)])
+          }
+          onRemove={(key) =>
+            setFiles((current) =>
+              current.filter((queued) => queued.key !== key),
+            )
+          }
+          onRetry={(key) => void retry(key)}
+        />
+      </FormSection>
+
       <div className="flex justify-end gap-3">
         <Button variant="quiet" render={<Link href={back} />}>
           Cancel
         </Button>
-        <Button type="submit" disabled={create.isPending || update.isPending}>
-          {report ? "Save draft" : "Save as draft"}
+        {savedId !== null &&
+          files.some((queued) => queued.state === "failed") && (
+            <Button
+              variant="secondary"
+              render={<Link href={reportPage(savedId)} />}
+            >
+              Open the report
+            </Button>
+          )}
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving" : report ? "Save draft" : "Save as draft"}
         </Button>
       </div>
     </form>

@@ -6,8 +6,11 @@ import {
   koboToNaira,
   nairaToKobo,
   percentToBps,
+  planEstimate,
   tonnesToKg,
+  type PlanWarning,
 } from "@prudent/domain";
+import { AmountField } from "@prudent/ui/components/amount-field";
 import { Button } from "@prudent/ui/components/button";
 import { DateField } from "@prudent/ui/components/date-field";
 import { Card } from "@prudent/ui/components/card";
@@ -15,18 +18,29 @@ import { ErrorState } from "@prudent/ui/components/error-state";
 import { Skeleton } from "@prudent/ui/components/skeleton";
 import { SelectField } from "@prudent/ui/components/select";
 import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
-import { Plus, Trash2 } from "lucide-react";
+import { formatAmountInput } from "@prudent/ui/lib/amount-input";
+import { formatDate, formatPercent } from "@prudent/ui/lib/format";
+import { formatNaira } from "@prudent/ui/lib/money";
+import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { apiProblem } from "@/features/api-errors/api-problem";
 import { useCommodities } from "@/features/commodities/commodities-queries";
 import { FormSection as Section } from "@/features/forms/form-section";
+import { ConfirmDialog } from "@/features/forms/confirm-dialog";
+import { nairaWords } from "@/features/forms/naira-words";
 import { useFocusFirstError } from "@/features/forms/use-focus-first-error";
-import { useOrganisations } from "@/features/organisations/organisations-queries";
+import {
+  OrganisationField,
+  type ChosenOrganisation,
+} from "@/features/organisations/organisation-field";
+import { usePrices } from "@/features/prices/prices-queries";
+import { PastDeals } from "./past-deals";
 import {
   useCreateTransaction,
   useUpdateTransaction,
   type CreateTransactionInput,
+  type PastDeal,
   type TransactionDetail,
 } from "./transactions-queries";
 
@@ -34,7 +48,7 @@ import {
 // survives a refusal exactly as they typed it.
 type InvestorRow = {
   key: number;
-  investorId: string;
+  investor: ChosenOrganisation | null;
   principal: string;
   principalDueOn: string;
   contractStartsOn: string;
@@ -45,7 +59,7 @@ type InvestorRow = {
 type MilestoneRow = { key: number; id?: string; title: string; dueOn: string };
 
 type Draft = {
-  investeeId: string;
+  investee: ChosenOrganisation | null;
   commodityId: string;
   title: string;
   activity: string;
@@ -64,17 +78,19 @@ type Draft = {
 type Errors = Record<string, string>;
 
 let nextRowKey = 1;
-const newInvestor = (): InvestorRow => ({
+const newInvestor = (
+  investor: ChosenOrganisation | null = null,
+): InvestorRow => ({
   key: nextRowKey++,
-  investorId: "",
+  investor,
   principal: "",
   principalDueOn: "",
   contractStartsOn: "",
   contractEndsOn: "",
 });
-const newMilestone = (): MilestoneRow => ({
+const newMilestone = (title = ""): MilestoneRow => ({
   key: nextRowKey++,
-  title: "",
+  title,
   dueOn: "",
 });
 
@@ -82,7 +98,7 @@ const REQUIRED = "This is required.";
 
 // Which error each typed value answers, so fixing a field clears its message.
 const DRAFT_PATHS: Partial<Record<keyof Draft, string>> = {
-  investeeId: "investeeId",
+  investee: "investeeId",
   commodityId: "commodityId",
   title: "title",
   activity: "activity",
@@ -95,7 +111,7 @@ const DRAFT_PATHS: Partial<Record<keyof Draft, string>> = {
   thresholdPercent: "shortfallThresholdBps",
 };
 const INVESTOR_PATHS: Record<keyof Omit<InvestorRow, "key">, string> = {
-  investorId: "investorId",
+  investor: "investorId",
   principal: "principalKobo",
   principalDueOn: "principalDueOn",
   contractStartsOn: "contractStartsOn",
@@ -128,7 +144,7 @@ function readDraft(draft: Draft): {
     value.trim() === "" ? null : amount(path, value, nairaToKobo);
 
   const input: CreateTransactionInput = {
-    investeeId: text("investeeId", draft.investeeId),
+    investeeId: text("investeeId", draft.investee?.id ?? ""),
     commodityId: text("commodityId", draft.commodityId),
     title: text("title", draft.title),
     activity: text("activity", draft.activity),
@@ -152,7 +168,7 @@ function readDraft(draft: Draft): {
     investments: draft.investors.map((row, index) => {
       const at = `investments.${index}`;
       return {
-        investorId: text(`${at}.investorId`, row.investorId),
+        investorId: text(`${at}.investorId`, row.investor?.id ?? ""),
         principalKobo: amount(
           `${at}.principalKobo`,
           row.principal,
@@ -175,7 +191,7 @@ function readDraft(draft: Draft): {
 }
 
 const EMPTY_DRAFT = (): Draft => ({
-  investeeId: "",
+  investee: null,
   commodityId: "",
   title: "",
   activity: "",
@@ -190,30 +206,35 @@ const EMPTY_DRAFT = (): Draft => ({
   milestones: [newMilestone()],
 });
 
+/** Stored digits as an amount field shows them: 1400000.5 as 1,400,000.5. */
+function grouped(text: string): string {
+  return formatAmountInput(text, 0, 3).text;
+}
+
 /** The stored terms as the text a person would have typed. */
 function draftFrom(existing: TransactionDetail): Draft {
   return {
-    investeeId: existing.investee.id,
+    investee: existing.investee,
     commodityId: existing.commodity.id,
     title: existing.title,
     activity: existing.activity,
     location: existing.location,
-    plannedTonnes: kgToTonnes(existing.plannedVolumeKg),
+    plannedTonnes: grouped(kgToTonnes(existing.plannedVolumeKg)),
     startsOn: existing.startsOn,
     endsOn: existing.endsOn,
     procurementPrice:
       existing.procurementPriceKoboPerTonne === null
         ? ""
-        : koboToNaira(existing.procurementPriceKoboPerTonne),
+        : grouped(koboToNaira(existing.procurementPriceKoboPerTonne)),
     salePrice:
       existing.projectedSalePriceKoboPerTonne === null
         ? ""
-        : koboToNaira(existing.projectedSalePriceKoboPerTonne),
+        : grouped(koboToNaira(existing.projectedSalePriceKoboPerTonne)),
     thresholdPercent: bpsToPercent(existing.shortfallThresholdBps),
     investors: existing.investments.map((investment) => ({
       key: nextRowKey++,
-      investorId: investment.investor.id,
-      principal: koboToNaira(investment.principalKobo),
+      investor: investment.investor,
+      principal: grouped(koboToNaira(investment.principalKobo)),
       principalDueOn: investment.principalDueOn,
       contractStartsOn: investment.contractStartsOn,
       contractEndsOn: investment.contractEndsOn,
@@ -237,6 +258,37 @@ function milestoneChanges(draft: Draft) {
   }));
 }
 
+const WARNINGS: Record<PlanWarning, (market: string) => string> = {
+  purchase_cost_above_funding: () =>
+    "Buying the planned volume costs more than the funding.",
+  purchase_cost_below_half_funding: () =>
+    "Buying the planned volume uses less than half the funding.",
+  sale_price_below_purchase_price: () =>
+    "The selling price is below the buying price.",
+  purchase_price_far_from_market: (market) =>
+    `The buying price is more than 50% away from today's market price of ${market} a tonne.`,
+  sale_price_far_from_market: (market) =>
+    `The selling price is more than 50% away from today's market price of ${market} a tonne.`,
+};
+
+/** A typed amount as a number when it reads cleanly, for the live estimate. */
+function quietly(text: string, parse: typeof nairaToKobo): number | null {
+  const parsed = parse(text);
+  return parsed.ok && parsed.value > 0 ? parsed.value : null;
+}
+
+/** True when the person has typed anything a past deal would replace. */
+function typedWhatADealReplaces(draft: Draft): boolean {
+  return (
+    draft.investors.some((row) => row.investor !== null) ||
+    draft.commodityId !== "" ||
+    draft.location.trim() !== "" ||
+    draft.activity.trim() !== "" ||
+    draft.thresholdPercent !== EMPTY_DRAFT().thresholdPercent ||
+    draft.milestones.some((row) => row.title.trim() !== "")
+  );
+}
+
 /** Creates a transaction, or with `existing` changes its terms. */
 export function TransactionForm({
   existing,
@@ -244,9 +296,8 @@ export function TransactionForm({
   existing?: TransactionDetail;
 }) {
   const router = useRouter();
-  const investees = useOrganisations("investee");
-  const investors = useOrganisations("investor");
   const commodities = useCommodities();
+  const prices = usePrices();
   const create = useCreateTransaction();
   const change = useUpdateTransaction(existing?.id ?? "");
   const [draft, setDraft] = useState<Draft>(() =>
@@ -255,29 +306,21 @@ export function TransactionForm({
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [replacing, setReplacing] = useState<PastDeal | null>(null);
   const form = useFocusFirstError<HTMLFormElement>(
     Object.keys(errors).length,
     attempt,
   );
 
-  if (investees.isPending || investors.isPending || commodities.isPending) {
-    return <TransactionFormSkeleton />;
-  }
-  if (investees.isError || investors.isError || commodities.isError) {
+  if (commodities.isPending) return <TransactionFormSkeleton />;
+  if (commodities.isError) {
     return (
       <Card>
         <ErrorState
           title="The form could not be prepared"
-          description="Investees, investors or commodities could not be loaded. Check your connection, then try again."
+          description="The commodities could not be loaded. Check your connection, then try again."
           action={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                void investees.refetch();
-                void investors.refetch();
-                void commodities.refetch();
-              }}
-            >
+            <Button variant="secondary" onClick={() => commodities.refetch()}>
               Try again
             </Button>
           }
@@ -286,12 +329,20 @@ export function TransactionForm({
     );
   }
 
-  const investorOptions = investors.data.map((organisation) => ({
-    value: organisation.id,
-    label: organisation.name,
-  }));
-  const investorName = (id: string) =>
-    investors.data.find((organisation) => organisation.id === id)?.name;
+  const market =
+    prices.data?.find((entry) => entry.commodity.id === draft.commodityId)
+      ?.price ?? null;
+  const estimate = planEstimate({
+    principalsKobo: draft.investors.flatMap((row) => {
+      const kobo = quietly(row.principal, nairaToKobo);
+      return kobo === null ? [] : [kobo];
+    }),
+    plannedVolumeKg: quietly(draft.plannedTonnes, tonnesToKg),
+    procurementKoboPerTonne: quietly(draft.procurementPrice, nairaToKobo),
+    projectedSaleKoboPerTonne: quietly(draft.salePrice, nairaToKobo),
+    marketKoboPerTonne: market?.koboPerTonne ?? null,
+  });
+  const marketText = market ? formatNaira(market.koboPerTonne, "detail") : "";
 
   function clearErrors(paths: readonly string[]) {
     if (!paths.some((path) => path in errors)) return;
@@ -347,6 +398,26 @@ export function TransactionForm({
     setErrors({});
   }
 
+  /** Copies what a past deal shares with the new one, never its money or dates. */
+  function applyDeal(deal: PastDeal) {
+    const { copy } = deal;
+    setDraft((current) => ({
+      ...current,
+      commodityId: copy.commodityId,
+      location: copy.location,
+      activity: copy.activity,
+      thresholdPercent: bpsToPercent(copy.shortfallThresholdBps),
+      investors: deal.investors.map((investor) => newInvestor(investor)),
+      milestones:
+        copy.milestoneTitles.length > 0
+          ? copy.milestoneTitles.map((title) => newMilestone(title))
+          : [newMilestone()],
+    }));
+    setErrors({});
+    setMessage(null);
+    setReplacing(null);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setAttempt((count) => count + 1);
@@ -399,79 +470,31 @@ export function TransactionForm({
         </p>
       )}
 
-      <Section
-        title="Parties"
-        description="The business being financed and the investors financing it."
-      >
-        <SelectField
+      <Section title="Investee" description="The business being financed.">
+        <OrganisationField
+          kind="investee"
           label="Investee"
-          help={existing ? "Fixed once the transaction exists." : undefined}
-          disabled={existing !== undefined}
-          placeholder="Choose an investee"
-          options={investees.data.map((organisation) => ({
-            value: organisation.id,
-            label: organisation.name,
-          }))}
-          value={draft.investeeId}
-          error={errors.investeeId}
-          onValueChange={(value) => update({ investeeId: value })}
-        />
-        <Rows
-          label="Investors"
-          error={errors.investments}
-          addLabel="Add investor"
-          onAdd={() =>
-            update({ investors: [...draft.investors, newInvestor()] })
+          help={
+            existing
+              ? "Fixed once the transaction exists."
+              : "Type part of its name, for example Alpha. The sector and location tell similar names apart."
           }
-        >
-          {draft.investors.map((row, index) => (
-            <Row
-              key={row.key}
-              removeLabel={`Remove investor ${index + 1}`}
-              canRemove={draft.investors.length > 1}
-              onRemove={() =>
-                removeRow({
-                  investors: draft.investors.filter(
-                    (candidate) => candidate.key !== row.key,
-                  ),
-                })
-              }
-            >
-              <SelectField
-                label={`Investor ${index + 1}`}
-                placeholder="Choose an investor"
-                options={investorOptions}
-                value={row.investorId}
-                error={errors[`investments.${index}.investorId`]}
-                onValueChange={(value) =>
-                  updateInvestor(row.key, { investorId: value })
-                }
-              />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <DateField
-                  label="Contract starts"
-                  value={row.contractStartsOn}
-                  error={errors[`investments.${index}.contractStartsOn`]}
-                  onChange={(value) =>
-                    updateInvestor(row.key, {
-                      contractStartsOn: value,
-                    })
-                  }
-                />
-                <DateField
-                  label="Contract ends"
-                  value={row.contractEndsOn}
-                  error={errors[`investments.${index}.contractEndsOn`]}
-                  onChange={(value) =>
-                    updateInvestor(row.key, {
-                      contractEndsOn: value,
-                    })
-                  }
-                />
-              </div>
-            </Row>
-          ))}
-        </Rows>
+          disabled={existing !== undefined}
+          value={draft.investee}
+          error={errors.investeeId}
+          onChange={(value) => update({ investee: value })}
+        />
+        {!existing && draft.investee && (
+          <PastDeals
+            key={draft.investee.id}
+            investeeId={draft.investee.id}
+            onUse={(deal) =>
+              typedWhatADealReplaces(draft)
+                ? setReplacing(deal)
+                : applyDeal(deal)
+            }
+          />
+        )}
       </Section>
 
       <Section
@@ -481,12 +504,14 @@ export function TransactionForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="Title"
+            help="A short name people will recognise, for example Alpha sesame, harvest season."
             value={draft.title}
             error={errors.title}
             onChange={(event) => update({ title: event.target.value })}
           />
           <SelectField
             label="Commodity"
+            help="What the investee buys and sells."
             placeholder="Choose a commodity"
             options={commodities.data.map((commodity) => ({
               value: commodity.id,
@@ -499,7 +524,7 @@ export function TransactionForm({
         </div>
         <TextAreaField
           label="Commercial activity"
-          help="How the investee will procure, store and sell the commodity."
+          help="How the investee will buy, store and sell, for example: Buy sesame from Kano farmers, clean it and sell to exporters."
           value={draft.activity}
           error={errors.activity}
           onChange={(event) => update({ activity: event.target.value })}
@@ -507,26 +532,29 @@ export function TransactionForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField
             label="Location"
+            help="Where the stock is bought or kept, for example Kano."
             value={draft.location}
             error={errors.location}
             onChange={(event) => update({ location: event.target.value })}
           />
-          <TextField
-            label="Planned volume, tonnes"
-            inputMode="decimal"
-            help="Up to three decimal places, for example 500 or 0.5."
+          <AmountField
+            label="Planned volume (t)"
+            unit="tonnes"
+            help="How much the investee plans to buy, for example 100 or 0.5."
             value={draft.plannedTonnes}
             error={errors.plannedVolumeKg}
-            onChange={(event) => update({ plannedTonnes: event.target.value })}
+            onValueChange={(text) => update({ plannedTonnes: text })}
           />
           <DateField
             label="Starts"
+            help="When buying begins."
             value={draft.startsOn}
             error={errors.startsOn}
             onChange={(value) => update({ startsOn: value })}
           />
           <DateField
             label="Ends"
+            help="When the last stock should be sold."
             value={draft.endsOn}
             error={errors.endsOn}
             onChange={(value) => update({ endsOn: value })}
@@ -535,60 +563,174 @@ export function TransactionForm({
       </Section>
 
       <Section
-        title="Money"
-        description="What each investor puts in and when it is due back, and the prices the plan assumes."
+        title="Investors"
+        description="One card for each investor: what it puts in, when it is due back, and its contract dates."
       >
-        {draft.investors.map((row, index) => (
-          <div key={row.key} className="grid gap-4 sm:grid-cols-2">
-            <TextField
-              label={`Principal from ${investorName(row.investorId) ?? `investor ${index + 1}`}, naira`}
-              inputMode="decimal"
-              value={row.principal}
-              error={errors[`investments.${index}.principalKobo`]}
-              onChange={(event) =>
-                updateInvestor(row.key, { principal: event.target.value })
+        <Rows
+          label="Investors"
+          error={errors.investments}
+          addLabel="Add investor"
+          onAdd={() =>
+            update({ investors: [...draft.investors, newInvestor()] })
+          }
+        >
+          {draft.investors.map((row, index) => (
+            <Row
+              key={row.key}
+              title={row.investor?.name ?? `Investor ${index + 1}`}
+              removeLabel={`Remove ${row.investor?.name ?? `investor ${index + 1}`}`}
+              canRemove={draft.investors.length > 1}
+              onRemove={() =>
+                removeRow({
+                  investors: draft.investors.filter(
+                    (candidate) => candidate.key !== row.key,
+                  ),
+                })
               }
-            />
-            <DateField
-              label="Principal due"
-              value={row.principalDueOn}
-              error={errors[`investments.${index}.principalDueOn`]}
-              onChange={(value) =>
-                updateInvestor(row.key, { principalDueOn: value })
-              }
-            />
-          </div>
-        ))}
+            >
+              <OrganisationField
+                kind="investor"
+                label="Investor"
+                help="Type part of its name, for example Capital."
+                value={row.investor}
+                error={errors[`investments.${index}.investorId`]}
+                onChange={(value) =>
+                  updateInvestor(row.key, { investor: value })
+                }
+                unavailable={(organisation) =>
+                  draft.investors.some(
+                    (other) =>
+                      other.key !== row.key &&
+                      other.investor?.id === organisation.id,
+                  )
+                    ? "Already chosen in another card"
+                    : null
+                }
+              />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <AmountField
+                  label="Principal (₦)"
+                  unit="naira"
+                  help="What this investor puts in, for example 100,000,000."
+                  value={row.principal}
+                  reading={nairaWords(row.principal)}
+                  error={errors[`investments.${index}.principalKobo`]}
+                  onValueChange={(text) =>
+                    updateInvestor(row.key, { principal: text })
+                  }
+                />
+                <DateField
+                  label="Principal due"
+                  help="When the principal must be repaid."
+                  value={row.principalDueOn}
+                  error={errors[`investments.${index}.principalDueOn`]}
+                  onChange={(value) =>
+                    updateInvestor(row.key, { principalDueOn: value })
+                  }
+                />
+                <DateField
+                  label="Contract starts"
+                  help="The first day of this investor's contract."
+                  value={row.contractStartsOn}
+                  error={errors[`investments.${index}.contractStartsOn`]}
+                  onChange={(value) =>
+                    updateInvestor(row.key, { contractStartsOn: value })
+                  }
+                />
+                <DateField
+                  label="Contract ends"
+                  help="The last day of this investor's contract."
+                  value={row.contractEndsOn}
+                  error={errors[`investments.${index}.contractEndsOn`]}
+                  onChange={(value) =>
+                    updateInvestor(row.key, { contractEndsOn: value })
+                  }
+                />
+              </div>
+            </Row>
+          ))}
+        </Rows>
+      </Section>
+
+      <Section
+        title="Prices and alert"
+        description="The prices the plan assumes, per tonne, and when to warn about slow buying."
+      >
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField
-            label="Procurement price per tonne, naira"
-            inputMode="decimal"
-            help="Leave empty if not agreed yet."
+          <AmountField
+            label="Buying price per tonne (₦)"
+            unit="naira"
+            help="What the investee pays, for example 1,200,000. Leave empty if not agreed yet."
             value={draft.procurementPrice}
+            reading={nairaWords(draft.procurementPrice)}
             error={errors.procurementPriceKoboPerTonne}
-            onChange={(event) =>
-              update({ procurementPrice: event.target.value })
-            }
+            onValueChange={(text) => update({ procurementPrice: text })}
           />
-          <TextField
-            label="Projected sale price per tonne, naira"
-            inputMode="decimal"
-            help="Leave empty if not agreed yet."
+          <AmountField
+            label="Selling price per tonne (₦)"
+            unit="naira"
+            help="What the investee expects to sell at, for example 1,500,000. Leave empty if not agreed yet."
             value={draft.salePrice}
+            reading={nairaWords(draft.salePrice)}
             error={errors.projectedSalePriceKoboPerTonne}
-            onChange={(event) => update({ salePrice: event.target.value })}
+            onValueChange={(text) => update({ salePrice: text })}
           />
-          <TextField
-            label="Procurement shortfall alert, percent"
-            inputMode="decimal"
-            help="Alert when procurement falls this far behind plan."
+          <AmountField
+            label="Shortfall alert (%)"
+            unit="percent"
+            help="Alert when buying falls this far behind plan, for example 10."
             value={draft.thresholdPercent}
             error={errors.shortfallThresholdBps}
-            onChange={(event) =>
-              update({ thresholdPercent: event.target.value })
-            }
+            onValueChange={(text) => update({ thresholdPercent: text })}
           />
         </div>
+        {draft.commodityId !== "" && (
+          <p className="text-caption text-muted-foreground">
+            {market
+              ? `Today's market price: ${marketText} a tonne, from ${market.sourceName}, ${formatDate(market.observedOn)}.`
+              : "There is no market price for this commodity yet."}
+          </p>
+        )}
+      </Section>
+
+      <Section
+        title="Plan estimate"
+        description="Worked out as you type. An estimate before transport, storage and other costs."
+      >
+        <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <Figure label="Total funding" kobo={estimate.fundingKobo} />
+          <Figure
+            label="Cost to buy the planned volume"
+            kobo={estimate.purchaseCostKobo}
+          />
+          <Figure label="Expected sales" kobo={estimate.expectedSalesKobo} />
+          <div className="flex flex-col gap-1">
+            <dt className="text-caption text-muted-foreground">
+              Expected margin
+            </dt>
+            <dd className="text-body tabular-nums">
+              {estimate.marginKobo === null || estimate.marginBps === null
+                ? "Needs the volume and both prices"
+                : `${formatNaira(estimate.marginKobo, "detail")}, ${formatPercent(estimate.marginBps)} of the cost`}
+            </dd>
+          </div>
+        </dl>
+        {estimate.warnings.length > 0 && (
+          <ul role="status" className="flex flex-col gap-2">
+            {estimate.warnings.map((warning) => (
+              <li
+                key={warning}
+                className="flex items-start gap-2 rounded-inner bg-warning-muted px-3 py-2 text-body text-warning"
+              >
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                {WARNINGS[warning](marketText)}
+              </li>
+            ))}
+            <li className="text-caption text-muted-foreground">
+              These are only warnings: the transaction can still be saved.
+            </li>
+          </ul>
+        )}
       </Section>
 
       <Section
@@ -619,6 +761,7 @@ export function TransactionForm({
               <div className="grid gap-4 sm:grid-cols-[1fr_12rem]">
                 <TextField
                   label={`Milestone ${index + 1}`}
+                  help="Something that can be checked, for example 50 tonnes in store."
                   value={row.title}
                   error={errors[`milestones.${index}.title`]}
                   onChange={(event) =>
@@ -627,6 +770,7 @@ export function TransactionForm({
                 />
                 <DateField
                   label="Due"
+                  help="The day it must be met."
                   value={row.dueOn}
                   error={errors[`milestones.${index}.dueOn`]}
                   onChange={(value) =>
@@ -663,7 +807,32 @@ export function TransactionForm({
           </Button>
         )}
       </div>
+
+      <ConfirmDialog
+        open={replacing !== null}
+        onOpenChange={(open) => !open && setReplacing(null)}
+        title="Replace what you typed?"
+        description={`Using "${replacing?.title ?? ""}" replaces the investors, commodity, location, activity, shortfall alert and milestones you have entered. The title, amounts, prices and dates stay as they are.`}
+        confirmLabel="Use this deal"
+        pendingLabel="Using"
+        pending={false}
+        problem={null}
+        onConfirm={() => replacing && applyDeal(replacing)}
+      />
     </form>
+  );
+}
+
+function Figure({ label, kobo }: { label: string; kobo: number | null }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-caption text-muted-foreground">{label}</dt>
+      <dd className="text-body tabular-nums">
+        {kobo === null
+          ? "Needs the volume and a price"
+          : formatNaira(kobo, "detail")}
+      </dd>
+    </div>
   );
 }
 
@@ -725,11 +894,14 @@ function Rows({
 }
 
 function Row({
+  title,
   removeLabel,
   canRemove,
   onRemove,
   children,
 }: {
+  /** Names the card, such as the investor it holds. */
+  title?: string;
   removeLabel: string;
   canRemove: boolean;
   onRemove: () => void;
@@ -737,13 +909,16 @@ function Row({
 }) {
   return (
     <div className="flex items-start gap-2 rounded-inner bg-background p-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-4">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
+        {title && <h3 className="text-label">{title}</h3>}
+        {children}
+      </div>
       {canRemove && (
         <Button
           type="button"
           variant="quiet"
           aria-label={removeLabel}
-          className="mt-6 size-10 shrink-0 px-0"
+          className="size-10 shrink-0 px-0"
           onClick={onRemove}
         >
           <Trash2 aria-hidden className="size-4" />

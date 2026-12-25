@@ -20,12 +20,14 @@ import type { FieldProblem } from "../http/error-body";
 import { InvalidFieldsException } from "../http/invalid-fields";
 import { OrganisationsRepository } from "../organisations/organisations.repository";
 import type { AlertView } from "../risks/risk.types";
+import { refuseWhenCompleted } from "./completed";
 import { RisksService } from "../risks/risks.service";
 import type {
   CreateTransactionInput,
   InvestmentInput,
   InvestmentView,
   MarketFigures,
+  PastDeal,
   TransactionDetail,
   TransactionSummary,
   UpdateTransactionInput,
@@ -37,6 +39,7 @@ import {
 } from "./transactions.repository";
 
 const NOT_FOUND = "Transaction not found.";
+const PAST_DEALS = 5;
 const TERMS_LOCKED =
   "A report on this transaction has been published, so its terms can no longer change.";
 
@@ -61,6 +64,27 @@ export class TransactionsService {
     return records.map((record) =>
       summary(record, outstanding.get(record.id) ?? 0),
     );
+  }
+
+  async pastDeals(investeeId: string): Promise<PastDeal[]> {
+    const deals = await this.transactions.pastDeals(investeeId, PAST_DEALS);
+    return deals.map((deal) => ({
+      id: deal.id,
+      reference: deal.reference,
+      title: deal.title,
+      commodity: deal.commodity,
+      startsOn: deal.startsOn,
+      status: deal.status,
+      investors: deal.investors,
+      copy: {
+        commodityId: deal.commodity.id,
+        investorIds: deal.investors.map((investor) => investor.id),
+        location: deal.location,
+        activity: deal.activity,
+        shortfallThresholdBps: deal.shortfallThresholdBps,
+        milestoneTitles: deal.milestoneTitles,
+      },
+    }));
   }
 
   read(scope: AccessScope, id: string): Promise<TransactionDetail> {
@@ -117,6 +141,7 @@ export class TransactionsService {
       if (!(await this.transactions.lockForChange(tx, id))) {
         throw new NotFoundException(NOT_FOUND);
       }
+      await refuseWhenCompleted(tx, this.transactions, id);
       if (await this.transactions.hasPublishedReport(tx, id)) {
         throw new ConflictException(TERMS_LOCKED);
       }
@@ -353,6 +378,7 @@ function summary(
     investee: record.investee,
     commodity: record.commodity,
     status: record.status,
+    completedAt: record.completedAt?.toISOString() ?? null,
     outstandingPrincipalKobo,
   };
 }

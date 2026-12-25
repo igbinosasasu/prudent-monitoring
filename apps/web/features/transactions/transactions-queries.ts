@@ -13,6 +13,9 @@ export type TransactionDetail = Awaited<
   ReturnType<typeof api.transactions.read>
 >;
 export type CreateTransactionInput = api.transactions.create.Body;
+export type PastDeal = Awaited<
+  ReturnType<typeof api.transactions.past_deals.pastDeals>
+>[number];
 type UpdateTransactionInput = api.transactions.update.Body;
 
 // Every transaction query starts with this key, so one invalidation refreshes
@@ -41,6 +44,22 @@ export function useTransactions() {
 
 export function useTransaction(id: string) {
   return useQuery(transactionQueryOptions(id));
+}
+
+function pastDealsQueryOptions(investeeId: string) {
+  return queryOptions({
+    queryKey: [api.transactions.past_deals.pastDeals.path({ investeeId })],
+    queryFn: () =>
+      api.transactions.past_deals.pastDeals(connection, { investeeId }),
+  });
+}
+
+/** The investee's last five transactions, once an investee is chosen. */
+export function usePastDeals(investeeId: string | null) {
+  return useQuery({
+    ...pastDealsQueryOptions(investeeId ?? ""),
+    enabled: investeeId !== null,
+  });
 }
 
 export function useCreateTransaction() {

@@ -16,6 +16,7 @@ import type {
   UpdateTransactionInput,
 } from "../../../../../../../apps/api/src/transactions/transaction.types";
 
+export * as past_deals from "./past_deals/index";
 export * as reports from "./reports/index";
 
 /**

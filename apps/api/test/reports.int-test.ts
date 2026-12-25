@@ -593,6 +593,37 @@ describe("evidence", () => {
     expect(Buffer.from(own.body as Buffer).equals(pdf)).toBe(true);
   });
 
+  it("an investor cannot view evidence from a draft or another investor's deal", async () => {
+    const { id } = await newTransaction(["Investor B"]);
+    const reportId = await writeReport(id, 90_000);
+    const uploaded = await upload(reportId, pdf, "receipt.pdf");
+    const fileId: string = uploaded.body.versions[0].evidence[0].id;
+
+    const draft = await call("investorB", "get", `/evidence/${fileId}/view`);
+    expect(draft.status).toBe(404);
+    const author = await call("analyst", "get", `/evidence/${fileId}/view`);
+    expect(author.status).toBe(200);
+
+    await step("analyst", reportId, "submit");
+    await step("verifier", reportId, "verify");
+    await step("secondVerifier", reportId, "publish");
+
+    const other = await call("investorA", "get", `/evidence/${fileId}/view`);
+    expect(other.status).toBe(404);
+    const own = await call(
+      "investorB",
+      "get",
+      `/evidence/${fileId}/view`,
+    ).buffer(true);
+    expect(own.status).toBe(200);
+    expect(own.headers["content-type"]).toBe("application/pdf");
+    expect(own.headers["content-disposition"]).toBe(
+      `inline; filename="receipt.pdf"; filename*=UTF-8''receipt.pdf`,
+    );
+    expect(own.headers["x-content-type-options"]).toBe("nosniff");
+    expect(Buffer.from(own.body as Buffer).equals(pdf)).toBe(true);
+  });
+
   it("keeps a file an amendment shares when the amendment removes it", async () => {
     const { id } = await newTransaction();
     const reportId = await writeReport(id, 90_000);
@@ -620,5 +651,56 @@ describe("evidence", () => {
     expect(removed.body.versions[0].evidence).toEqual([]);
     const original = await call("analyst", "get", `/evidence/${fileId}/file`);
     expect(original.status).toBe(200);
+  });
+});
+
+describe("report history", () => {
+  const NOTE = "Recount the bags in the second store";
+
+  it("an investor never receives a sent-back note or a round number", async () => {
+    const { id } = await newTransaction(["Investor A"]);
+    const reportId = await writeReport(id, 90_000);
+    await step("analyst", reportId, "submit");
+    await step("verifier", reportId, "send-back", { note: NOTE });
+    await step("analyst", reportId, "submit");
+
+    const checking = await call("analyst", "get", `/reports/${reportId}`);
+    expect(checking.body.round).toBe(2);
+    expect(
+      checking.body.history.map(
+        (event: { kind: string; round: number | null }) => [
+          event.kind,
+          event.round,
+        ],
+      ),
+    ).toEqual([
+      ["created", null],
+      ["submitted", 1],
+      ["sent_back", 1],
+      ["resubmitted", 2],
+    ]);
+    expect(checking.body.history[2]).toMatchObject({
+      note: NOTE,
+      by: { name: expect.any(String) },
+    });
+
+    await step("verifier", reportId, "verify");
+    await step("secondVerifier", reportId, "publish");
+
+    for (const outsider of ["investorA", "alpha"] as const) {
+      const seen = await call(outsider, "get", `/reports/${reportId}`);
+      expect(seen.status).toBe(200);
+      expect(JSON.stringify(seen.body)).not.toContain(NOTE);
+      expect(seen.body.round).toBeNull();
+      expect(
+        seen.body.history.map((event: { kind: string }) => event.kind),
+      ).toEqual(["created", "verified", "published"]);
+      expect(
+        seen.body.history.every(
+          (event: { round: number | null }) => event.round === null,
+        ),
+      ).toBe(true);
+      expect(seen.body.versions[0].returnNote).toBeNull();
+    }
   });
 });

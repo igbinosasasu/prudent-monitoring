@@ -35,7 +35,12 @@ export interface AlertRecord {
   openedAt: Date;
   resolvedAt: Date | null;
   reportVersion: { reportId: string; version: number } | null;
-  transaction: { id: string; reference: string; title: string };
+  transaction: {
+    id: string;
+    reference: string;
+    title: string;
+    status: "active" | "completed" | "cancelled";
+  };
 }
 
 @Injectable()
@@ -227,6 +232,7 @@ export class RisksRepository {
           id: transactions.id,
           reference: transactions.reference,
           title: transactions.title,
+          status: transactions.status,
         },
       })
       .from(riskAlerts)

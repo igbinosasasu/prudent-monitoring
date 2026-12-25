@@ -74,6 +74,7 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 - 4px base. Card padding 24px (20px on phones). Gap between cards 16px. Gap between sections 48px.
 - Content width 1200px at most. Sidebar 240px; below 1024px it becomes a drawer.
 - Controls 40px high, 44px on touch screens. Table rows 56px.
+- Every full-page form (a transaction, its terms, a report) sits in one centred column 720px wide, through `FormPage` in `packages/ui` and the `--container-form` token. Never a page-local width.
 
 ## Components
 
@@ -103,19 +104,35 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 **Buttons.** Primary is solid `primary` blue. Secondary is `secondary`. Quiet is muted text that gains a `secondary` fill on hover. Destructive is tinted (`destructive-muted` with `destructive` text) and fills solid only on hover, so it never outshouts the primary; use it only for actions that remove or reverse. Disabled is the same button at 40% with the reason beside it. One primary button per view.
 
-**Forms.** Label above field, help below, error below in words. Values survive a failed submit. A disabled action says why and who can do it.
+**Forms.** Label above field, help below, error below in words. Help is one short line with an example, such as "for example 100,000,000". Values survive a failed submit. A disabled action says why and who can do it. Warnings that do not stop saving sit in a `warning-muted` row with an amber triangle and say so.
+
+**Search field.** For choosing an organisation: a field you type part of a name into, on Base UI combobox. The server returns the first 20 matches by name; each option shows the name, then sector and location muted. Arrow keys move, Enter chooses, a clear button empties it, and no match says "No match". More than 20 matches adds "Showing 20 of N. Type more to narrow." An option that cannot be chosen, such as an investor already in another card, is faded and says why.
+
+**Amount field.** Every naira, tonne and percent input. The unit is fixed inside the field: ₦ at the start, t or % at the end. Commas are added as you type, and the caret stays where it was when typing, pasting or deleting. Naira fields show the amount in words below, such as "₦5 million". Labels name the unit in brackets: "Principal (₦)". The text still becomes kobo, kilograms or basis points through the domain parsers.
+
+**Investor card.** One card per investor on the transaction form, holding the investor, principal, date due and contract dates. Its title is the investor's name once chosen, "Investor 2" until then.
+
+**Plan estimate.** A card of figures that updates as the form is typed: total funding, cost to buy the planned volume, expected sales and expected margin in naira and percent of the cost, called an estimate before transport, storage and other costs.
 
 **Select.** A field-shaped trigger with the chosen label and an up-down chevron, opening a menu on `card` with a raised shadow; the chosen option is `brand` with a tick. Never the native select in a form.
 
 **Date field.** A field-shaped button showing `24 Dec 2026` and a calendar icon. It opens a calendar with month and year lists (2000 to ten years ahead), weeks starting Monday, today in `brand`, the chosen day a `primary` circle, and days outside the allowed range faded and disabled. The value stays `YYYY-MM-DD`.
 
-**Modal.** Short forms and confirmations: record a price, record or reverse a repayment, close an investment, add a recommendation, publish, send back, amend, an organisation. Centred, 512px wide, from 640px up; a bottom sheet with a grab handle below. Focus moves in and returns to the opener, Escape closes it, and typed values survive a refusal. Long forms (a transaction, a report) stay pages.
+**Modal.** Short forms and confirmations: record a price, record or reverse a repayment, close an investment, add a recommendation, publish, send back, amend, an organisation. Centred, 512px wide (768px for an evidence photo), from 640px up; a bottom sheet with a grab handle below. Focus moves in and returns to the opener, Escape closes it, and typed values survive a refusal. Long forms (a transaction, a report) stay pages.
 
 **Toast.** Short news after an action, such as what a price refresh found: bottom right, or bottom on phones, on a frosted `card` surface, with a green, red or blue icon and a dismiss button. Six seconds, and announced to screen readers.
 
 **Alert card.** A plain card: a tinted round icon (red octagon for critical, amber triangle for warning, green tick for resolved), the title and a badge in words, then the sentence and the figures it came from.
 
-**Report review.** A reading column of 720px with a side card holding status, the publish preview, version history and actions. On phones the actions stick to the bottom.
+**Report review.** A reading column of 720px with a side card holding status, the publish preview, version history, timeline and actions. On phones the actions stick to the bottom. A version checked again shows an amber "Round 2" badge beside its status, for Prudent only.
+
+**Timeline.** Oldest first, a small dot per event joined by a thin line: what happened, the version, who and when in Lagos time. A sent-back note sits under its event in a `secondary` box. The dot is amber for sent back, green for published, grey otherwise. Outside Prudent it lists only published facts.
+
+**Evidence.** Each file is a row: a 64px preview, the name, type and size, a "File details" control and Download. A photo previews as itself, scaled down and loaded lazily, and opens in a wide modal; a PDF shows a file icon with its type and opens in a new tab. "File details" opens the SHA-256 with one line on what it is for. On the report form, chosen files wait in a list and upload when the draft is saved, each with progress, a tick when done, or its own error with Retry.
+
+**Completed transaction.** A neutral "Completed 3 Jan 2027" badge where the status shows, and on the detail page a line saying it takes no new reports, repayments, recommendations or changes to its terms. The actions that would do those are not shown.
+
+**List filter.** All, Active and Completed as one row of toggles above a transaction list, All by default. The chosen one is a raised `card` pill.
 
 **Loading, empty, error.** Skeletons shaped like the content: the table skeleton has a header and rows, the stat strip skeleton has label, figure and context per stat, and detail cards have label and value rows. A skeleton's corners match what it stands in for. Empty states say what will appear and offer the next action. Errors say what happened and what to do: a `destructive` icon in a `destructive-muted` circle, the title in body ink, the explanation muted, and a normal secondary button. Never a red panel behind text.
 

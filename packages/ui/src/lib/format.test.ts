@@ -3,6 +3,7 @@ import {
   formatCover,
   formatDate,
   formatFileSize,
+  formatNairaWords,
   formatPercent,
   formatTonnes,
 } from "./format";
@@ -41,5 +42,21 @@ describe("formatFileSize", () => {
     expect(formatFileSize(10)).toBe("1 KB");
     expect(formatFileSize(524_288)).toBe("512 KB");
     expect(formatFileSize(3_565_158)).toBe("3.4 MB");
+  });
+});
+
+describe("formatNairaWords", () => {
+  it("reads an amount in millions, billions or thousands", () => {
+    expect(formatNairaWords(500_000_000)).toBe("₦5 million");
+    expect(formatNairaWords(525_000_000)).toBe("₦5.25 million");
+    expect(formatNairaWords(529_999_999)).toBe("₦5.29 million");
+    expect(formatNairaWords(120_000_000_000)).toBe("₦1.2 billion");
+    expect(formatNairaWords(250_000_000_000_000)).toBe("₦2,500 billion");
+    expect(formatNairaWords(25_000_000)).toBe("₦250 thousand");
+  });
+
+  it("gives the plain amount under a thousand naira", () => {
+    expect(formatNairaWords(99_950)).toBe("₦999");
+    expect(formatNairaWords(0)).toBe("₦0");
   });
 });

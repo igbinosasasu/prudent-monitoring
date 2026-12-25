@@ -8,12 +8,14 @@ import { Card } from "@prudent/ui/components/card";
 import { DataTable } from "@prudent/ui/components/data-table";
 import { KeyValueList } from "@prudent/ui/components/key-value-list";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
+import { AmountField } from "@prudent/ui/components/amount-field";
 import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
 import { PriceOriginBadge } from "@prudent/ui/components/price-origin-badge";
 import { formatDate, formatPercent } from "@prudent/ui/lib/format";
 import { formatNaira } from "@prudent/ui/lib/money";
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { nairaWords } from "@/features/forms/naira-words";
 import { apiProblem } from "@/features/api-errors/api-problem";
 import { ConfirmDialog } from "@/features/forms/confirm-dialog";
 import { FormPanel, useFormState } from "@/features/forms/form-panel";
@@ -429,13 +431,14 @@ function RecordRepaymentPanel({
       form={form}
       formRef={formRef}
     >
-      <TextField
-        label="Amount, naira"
-        inputMode="decimal"
+      <AmountField
+        label="Amount (₦)"
+        unit="naira"
         value={amount}
+        reading={nairaWords(amount)}
         error={form.errors.amountKobo}
-        help={`Outstanding: ${formatNaira(investment.outstandingPrincipalKobo, "detail")}`}
-        onChange={(event) => setAmount(event.target.value)}
+        help={`What was received, up to the ${formatNaira(investment.outstandingPrincipalKobo, "detail")} outstanding.`}
+        onValueChange={setAmount}
       />
       <DateField
         label="Date received"

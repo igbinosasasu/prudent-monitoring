@@ -1,13 +1,21 @@
 import { Injectable } from "@nestjs/common";
 import { organisations, type DatabaseExecutor } from "@prudent/db";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray } from "drizzle-orm";
 import { DatabaseConnection } from "../database.connection";
 import type {
   CreateOrganisationInput,
   Organisation,
   OrganisationKind,
+  OrganisationMatches,
   UpdateOrganisationInput,
 } from "./organisation.types";
+
+export const SEARCH_LIMIT = 20;
+
+/** LIKE treats % and _ as wildcards; typed ones mean themselves. */
+function containing(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (character) => `\\${character}`)}%`;
+}
 
 const columns = {
   id: organisations.id,
@@ -31,6 +39,29 @@ export class OrganisationsRepository {
       .from(organisations)
       .where(kind ? eq(organisations.kind, kind) : undefined)
       .orderBy(asc(organisations.name));
+  }
+
+  async search(
+    kind: OrganisationKind,
+    text: string,
+  ): Promise<OrganisationMatches> {
+    const where = and(
+      eq(organisations.kind, kind),
+      text ? ilike(organisations.name, containing(text)) : undefined,
+    );
+    const [matches, [counted]] = await Promise.all([
+      this.connection.db
+        .select(columns)
+        .from(organisations)
+        .where(where)
+        .orderBy(asc(organisations.name), asc(organisations.id))
+        .limit(SEARCH_LIMIT),
+      this.connection.db
+        .select({ total: count() })
+        .from(organisations)
+        .where(where),
+    ]);
+    return { matches, total: counted?.total ?? 0 };
   }
 
   async find(

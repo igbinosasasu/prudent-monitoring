@@ -54,3 +54,28 @@ export function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
   return `${(Math.round((bytes / (1024 * 1024)) * 10) / 10).toString()} MB`;
 }
+
+const SCALES = [
+  { size: 1_000_000_000n, word: "billion" },
+  { size: 1_000_000n, word: "million" },
+  { size: 1_000n, word: "thousand" },
+] as const;
+
+/**
+ * An amount read aloud, to check a long number at a glance: "₦5 million",
+ * "₦5.25 million", "₦250 thousand", or the plain amount under ₦1,000.
+ * At most two decimals, truncated so it never overstates.
+ */
+export function formatNairaWords(kobo: number): string {
+  const naira = BigInt(Math.trunc(kobo / 100));
+  const scale = SCALES.find(({ size }) => naira >= size);
+  if (!scale) return `₦${naira.toString()}`;
+  const hundredths = (naira * 100n) / scale.size;
+  const whole = hundredths / 100n;
+  const fraction = (hundredths % 100n)
+    .toString()
+    .padStart(2, "0")
+    .replace(/0+$/, "");
+  const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `₦${grouped}${fraction ? `.${fraction}` : ""} ${scale.word}`;
+}

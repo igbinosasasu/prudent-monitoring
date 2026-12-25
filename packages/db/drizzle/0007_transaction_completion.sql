@@ -1,0 +1,2 @@
+ALTER TABLE "transactions" ADD COLUMN "completed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "transactions" ADD CONSTRAINT "transactions_completed_at_matches_status" CHECK (("transactions"."status" = 'completed') = ("transactions"."completed_at" is not null));

@@ -10,6 +10,8 @@ export interface TransactionSummary {
   investee: { id: string; name: string };
   commodity: { id: string; slug: string; name: string };
   status: TransactionStatus;
+  /** When the last investment closed; null while active. */
+  completedAt: string | null;
   /**
    * Principal still owed, in kobo. For an investor, its own investment only;
    * for Prudent and the investee, the total across every investor.
@@ -138,4 +140,32 @@ export interface MilestoneChange extends MilestoneInput {
 export interface UpdateTransactionInput extends Partial<TransactionTermsInput> {
   investments?: InvestmentInput[] & tags.MinItems<1> & tags.MaxItems<20>;
   milestones?: MilestoneChange[] & tags.MinItems<1> & tags.MaxItems<50>;
+}
+
+export interface PastDealQuery {
+  investeeId: string & tags.Format<"uuid">;
+}
+
+/** One of an investee's earlier transactions, offered as a starting point. */
+export interface PastDeal {
+  id: string;
+  reference: string;
+  title: string;
+  commodity: { id: string; name: string };
+  /** YYYY-MM-DD, shown to tell deals apart; never copied. */
+  startsOn: string;
+  status: TransactionStatus;
+  investors: { id: string; name: string }[];
+  /**
+   * Everything "Use this deal" copies. No amounts, prices or dates: those
+   * must be agreed again for every deal.
+   */
+  copy: {
+    commodityId: string;
+    investorIds: string[];
+    location: string;
+    activity: string;
+    shortfallThresholdBps: number;
+    milestoneTitles: string[];
+  };
 }

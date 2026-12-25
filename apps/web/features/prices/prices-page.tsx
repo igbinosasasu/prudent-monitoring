@@ -15,11 +15,13 @@ import { PriceChart } from "@prudent/ui/components/price-chart";
 import { PriceOriginBadge } from "@prudent/ui/components/price-origin-badge";
 import { useToast } from "@prudent/ui/components/toaster";
 import { DetailsSkeleton, Skeleton } from "@prudent/ui/components/skeleton";
+import { AmountField } from "@prudent/ui/components/amount-field";
 import { TextField } from "@prudent/ui/components/text-field";
 import { formatDate, formatMonth } from "@prudent/ui/lib/format";
 import { cn } from "@prudent/ui/lib/utils";
 import { Plus, RefreshCw } from "lucide-react";
 import { useState, type FormEvent } from "react";
+import { nairaWords } from "@/features/forms/naira-words";
 import { apiProblem } from "@/features/api-errors/api-problem";
 import { FormPanel, useFormState } from "@/features/forms/form-panel";
 import type { Portal } from "@/features/session/portals";
@@ -458,12 +460,14 @@ function RecordPricePanel({
       form={form}
       formRef={formRef}
     >
-      <TextField
-        label="Price per tonne, naira"
-        inputMode="decimal"
+      <AmountField
+        label="Price per tonne (₦)"
+        unit="naira"
         value={amount}
+        reading={nairaWords(amount)}
         error={form.errors.koboPerTonne}
-        onChange={(event) => setAmount(event.target.value)}
+        help="The quoted price for one tonne, for example 1,400,000."
+        onValueChange={setAmount}
       />
       <DateField
         label="Price date"

@@ -26,6 +26,7 @@ import type { AccessScope } from "../access/access-scope";
 import { PriceReader, priceUsed } from "../market/price-reader";
 import type { PrudentScope } from "../access/access.decorators";
 import { InvalidFieldsException } from "../http/invalid-fields";
+import { COMPLETED } from "../transactions/completed";
 import { AuditService } from "../audit/audit.service";
 import { DatabaseConnection } from "../database.connection";
 import type {
@@ -244,6 +245,28 @@ export class RisksService {
     }
   }
 
+  /** A completed transaction has nothing left to watch, so every open alert closes. */
+  async resolveAll(
+    executor: DatabaseExecutor,
+    transactionId: string,
+  ): Promise<void> {
+    for (const alert of await this.risks.alerts(
+      executor,
+      transactionId,
+      true,
+    )) {
+      await this.risks.resolve(executor, alert.id);
+      await this.audit.record(executor, {
+        actorId: null,
+        action: "risk_alert.resolved",
+        entityType: "risk_alert",
+        entityId: alert.id,
+        transactionId,
+        details: { kind: alert.details.kind, reason: "transaction_completed" },
+      });
+    }
+  }
+
   /** The caller must already have checked the transaction is visible. */
   async alerts(
     executor: DatabaseExecutor,
@@ -271,6 +294,9 @@ export class RisksService {
     return this.connection.db.transaction(async (executor) => {
       const alert = await this.risks.visibleAlert(executor, scope, alertId);
       if (!alert) throw new NotFoundException(ALERT_NOT_FOUND);
+      if (alert.transaction.status === "completed") {
+        throw new ConflictException(COMPLETED);
+      }
       if (alert.status !== "open") {
         throw new ConflictException(
           "This alert is resolved, so it takes no new recommendations.",

@@ -6,6 +6,8 @@ import type {
   CreateOrganisationInput,
   Organisation,
   OrganisationKind,
+  OrganisationMatches,
+  OrganisationSearch,
   UpdateOrganisationInput,
 } from "./organisation.types";
 import { OrganisationsRepository } from "./organisations.repository";
@@ -22,6 +24,10 @@ export class OrganisationsService {
 
   list(kind: OrganisationKind | undefined): Promise<Organisation[]> {
     return this.organisations.list(kind);
+  }
+
+  search(query: OrganisationSearch): Promise<OrganisationMatches> {
+    return this.organisations.search(query.kind, query.text?.trim() ?? "");
   }
 
   async read(id: string): Promise<Organisation> {

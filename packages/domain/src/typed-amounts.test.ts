@@ -13,6 +13,13 @@ describe("nairaToKobo", () => {
     expect(nairaToKobo("1,400,000.50")).toEqual({ ok: true, value: 140000050 });
   });
 
+  it('reads "5,000,000.50", as the amount field shows "₦5,000,000.50", as exactly 500000050 kobo', () => {
+    expect(nairaToKobo("5,000,000.50")).toEqual({
+      ok: true,
+      value: 500_000_050,
+    });
+  });
+
   it("refuses three decimal places", () => {
     expect(nairaToKobo("1,400,000.505")).toEqual({
       ok: false,

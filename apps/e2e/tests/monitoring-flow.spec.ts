@@ -1,5 +1,18 @@
 import { expect, test, type Page } from "@playwright/test";
-import { choose, lagosDate, pickDate, signedIn, signIn } from "./helpers";
+import {
+  choose,
+  lagosDate,
+  pickDate,
+  search,
+  signedIn,
+  signIn,
+} from "./helpers";
+
+// A real 1 by 1 PNG: the API checks a file's bytes, not its name.
+const PIXEL = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+  "base64",
+);
 
 // The brief's eight steps across the three portals in one flow, then the
 // access rules a reviewer would try to break. Each step needs the one before.
@@ -23,8 +36,11 @@ test("a transaction from creation to repayment, seen by each party", async ({
     const start = lagosDate(-30);
     const end = lagosDate(180);
     await analyst.goto("/prudent/transactions/new");
-    await choose(analyst, "Investee", "Alpha Commodities");
-    await choose(analyst, "Investor 1", "Investor A");
+    await search(analyst, "Investee", "alpha", "Alpha Commodities");
+    await search(analyst, "Investor", "investor a", "Investor A");
+    await expect(
+      analyst.getByRole("heading", { name: "Investor A", exact: true }),
+    ).toBeVisible();
     await pickDate(analyst, "Contract starts", start);
     await pickDate(analyst, "Contract ends", end);
     await analyst.getByLabel("Title", { exact: true }).fill(TITLE);
@@ -33,10 +49,12 @@ test("a transaction from creation to repayment, seen by each party", async ({
       .getByLabel("Commercial activity")
       .fill("Buy sesame around Kano, clean it and sell to exporters.");
     await analyst.getByLabel("Location").fill("Kano");
-    await analyst.getByLabel("Planned volume, tonnes").fill("50");
+    await analyst.getByLabel("Planned volume (t)").fill("50");
     await pickDate(analyst, "Starts", start);
     await pickDate(analyst, "Ends", end);
-    await analyst.getByLabel(/^Principal from Investor A/).fill("10,000,000");
+    await analyst.getByLabel("Principal (₦)").fill("10000000");
+    await expect(analyst.getByLabel("Principal (₦)")).toHaveValue("10,000,000");
+    await expect(analyst.getByText("₦10 million")).toBeVisible();
     await pickDate(analyst, "Principal due", end);
     await analyst.getByLabel("Milestone 1").fill("Buy the first 25 tonnes");
     await pickDate(analyst, "Due", lagosDate(60));
@@ -55,17 +73,24 @@ test("a transaction from creation to repayment, seen by each party", async ({
     await analyst
       .getByLabel("Findings")
       .fill("Warehouse holds 40 tonnes, checked against weighbridge tickets.");
-    await analyst.getByLabel("Procured to date, tonnes").fill("40");
-    await analyst.getByLabel("Sold to date, tonnes").fill("0");
+    await analyst.getByLabel("Procured to date (t)").fill("40");
+    await analyst.getByLabel("Sold to date (t)").fill("0");
+    await analyst.locator("#evidence-files").setInputFiles([
+      {
+        name: "weighbridge-tickets.pdf",
+        mimeType: "application/pdf",
+        buffer: Buffer.from("%PDF-1.4\n% end-to-end evidence\n%%EOF\n"),
+      },
+      { name: "warehouse.png", mimeType: "image/png", buffer: PIXEL },
+    ]);
+    await expect(analyst.getByText("Uploads when saved")).toHaveCount(2);
     await analyst.getByRole("button", { name: "Save as draft" }).click();
     await analyst.waitForURL(/\/reports\/[0-9a-f-]{36}/);
     reportUrl = analyst.url().split("?")[0] ?? "";
-    await analyst.locator("#evidence-file").setInputFiles({
-      name: "weighbridge-tickets.pdf",
-      mimeType: "application/pdf",
-      buffer: Buffer.from("%PDF-1.4\n% end-to-end evidence\n%%EOF\n"),
-    });
     await expect(analyst.getByText("weighbridge-tickets.pdf")).toBeVisible();
+    await expect(
+      analyst.getByRole("button", { name: "View warehouse.png" }),
+    ).toBeVisible();
     await analyst
       .getByRole("button", { name: "Submit for verification" })
       .click();
@@ -89,6 +114,18 @@ test("a transaction from creation to repayment, seen by each party", async ({
       .getByRole("button", { name: "Publish" })
       .click();
     await expect(verifier.getByText("Published").first()).toBeVisible();
+    await expect(
+      verifier.getByRole("heading", { name: "Timeline" }),
+    ).toBeVisible();
+  });
+
+  await test.step("the investor sees the published evidence", async () => {
+    await investorA.goto(reportUrl.replace("/prudent/", "/investor/"));
+    await investorA.getByRole("button", { name: "View warehouse.png" }).click();
+    await expect(
+      investorA.getByRole("dialog").getByRole("img", { name: "warehouse.png" }),
+    ).toBeVisible();
+    await investorA.keyboard.press("Escape");
   });
 
   await test.step("5. Both dashboards show the published figures", async () => {
@@ -131,7 +168,7 @@ test("a transaction from creation to repayment, seen by each party", async ({
     await analyst.goto(`${transactionUrl}?tab=money`);
     await analyst.getByRole("button", { name: "Record repayment" }).click();
     const dialog = analyst.getByRole("dialog");
-    await dialog.getByLabel("Amount, naira").fill("2,000,000");
+    await dialog.getByLabel("Amount (₦)").fill("2,000,000");
     await dialog.getByLabel("Reference").fill("NIP transfer E2E-0001");
     await dialog.getByRole("button", { name: "Record repayment" }).click();
     await expect(dialog).toBeHidden();
@@ -162,8 +199,8 @@ test("a transaction from creation to repayment, seen by each party", async ({
     await verifier
       .getByLabel("Findings")
       .fill("Stock unchanged since the last visit.");
-    await verifier.getByLabel("Procured to date, tonnes").fill("40");
-    await verifier.getByLabel("Sold to date, tonnes").fill("0");
+    await verifier.getByLabel("Procured to date (t)").fill("40");
+    await verifier.getByLabel("Sold to date (t)").fill("0");
     await verifier.getByRole("button", { name: "Save as draft" }).click();
     await verifier.waitForURL(/\/reports\/[0-9a-f-]{36}/);
     await verifier

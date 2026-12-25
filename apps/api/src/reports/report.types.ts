@@ -104,6 +104,27 @@ export interface ReportActions {
   amend: ActionState;
 }
 
+export type ReportEventKind =
+  | "created"
+  | "amendment_started"
+  | "submitted"
+  | "resubmitted"
+  | "sent_back"
+  | "verified"
+  | "published";
+
+export interface ReportEvent {
+  kind: ReportEventKind;
+  version: number;
+  at: string;
+  /** Null when no one person did it, such as a publication shown outside Prudent. */
+  by: Person | null;
+  /** Which check of the version, for Prudent only. */
+  round: number | null;
+  /** The sent-back note (Prudent only) or the reason for an amendment. */
+  note: string | null;
+}
+
 export interface ReportDetail {
   id: string;
   title: string;
@@ -122,6 +143,14 @@ export interface ReportDetail {
   versions: ReportVersionView[];
   /** For Prudent only: what the person asking can do now. */
   actions: ReportActions | null;
+  /**
+   * Oldest first. Investors and investees see only published facts: who
+   * wrote and verified each published version, when it was published and
+   * why it was amended.
+   */
+  history: ReportEvent[];
+  /** For Prudent only: how many times the unfinished version has been submitted. */
+  round: number | null;
 }
 
 export interface ReportSummary {

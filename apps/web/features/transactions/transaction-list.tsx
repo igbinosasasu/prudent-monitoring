@@ -8,17 +8,15 @@ import { ErrorState } from "@prudent/ui/components/error-state";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
 import { Skeleton, TableSkeleton } from "@prudent/ui/components/skeleton";
 import Link from "next/link";
+import { useState } from "react";
 import type { Portal } from "@/features/session/portals";
 import {
-  useTransactions,
-  type TransactionSummary,
-} from "./transactions-queries";
-
-const STATUS_LABELS: Record<TransactionSummary["status"], string> = {
-  active: "Active",
-  completed: "Completed",
-  cancelled: "Cancelled",
-};
+  byStatus,
+  StatusFilter,
+  TransactionStatus,
+  type StatusChoice,
+} from "./status-filter";
+import { useTransactions } from "./transactions-queries";
 
 // What the outstanding figure means differs by portal, so the headline says it.
 const HEADLINE_CONTEXT: Record<Portal, (count: number) => string> = {
@@ -40,6 +38,7 @@ const EMPTY_DESCRIPTION: Record<Portal, string> = {
 
 export function TransactionList({ portal }: { portal: Portal }) {
   const transactions = useTransactions();
+  const [showing, setShowing] = useState<StatusChoice>("all");
 
   if (transactions.isPending) {
     return (
@@ -69,8 +68,7 @@ export function TransactionList({ portal }: { portal: Portal }) {
     );
   }
 
-  const rows = transactions.data;
-  if (rows.length === 0) {
+  if (transactions.data.length === 0) {
     return (
       <Card>
         <EmptyState
@@ -91,6 +89,7 @@ export function TransactionList({ portal }: { portal: Portal }) {
     );
   }
 
+  const rows = byStatus(transactions.data, showing);
   const outstanding = rows.reduce(
     (total, row) => total + row.outstandingPrincipalKobo,
     0,
@@ -106,57 +105,77 @@ export function TransactionList({ portal }: { portal: Portal }) {
           {HEADLINE_CONTEXT[portal](rows.length)}
         </p>
       </div>
-      <DataTable
-        caption="Transactions"
-        rows={rows}
-        pageSize={10}
-        getRowKey={(row) => row.id}
-        getRowLink={(row) => (
-          <Link href={`/${portal}/transactions/${row.id}`} />
+      <div className="flex flex-col gap-4">
+        <StatusFilter value={showing} onChange={setShowing} />
+        {rows.length === 0 ? (
+          <Card>
+            <EmptyState
+              title={`No ${showing} transactions`}
+              description="Choose All to see every transaction."
+            />
+          </Card>
+        ) : (
+          <DataTable
+            caption="Transactions"
+            rows={rows}
+            pageSize={10}
+            getRowKey={(row) => row.id}
+            getRowLink={(row) => (
+              <Link href={`/${portal}/transactions/${row.id}`} />
+            )}
+            columns={[
+              {
+                key: "title",
+                header: "Transaction",
+                onPhone: "title",
+                cell: (row) => (
+                  <span className="flex flex-col">
+                    <span>{row.title}</span>
+                    <span className="text-caption text-muted-foreground">
+                      {row.reference}
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "investee",
+                header: "Investee",
+                onPhone: "detail",
+                cell: (row) => row.investee.name,
+              },
+              {
+                key: "commodity",
+                header: "Commodity",
+                onPhone: "detail",
+                cell: (row) => row.commodity.name,
+              },
+              {
+                key: "status",
+                header: "Status",
+                onPhone: "detail",
+                cell: (row) => (
+                  <TransactionStatus
+                    status={row.status}
+                    completedAt={row.completedAt}
+                  />
+                ),
+              },
+              {
+                key: "outstanding",
+                header: "Outstanding",
+                align: "end",
+                onPhone: "figure",
+                cell: (row) => (
+                  <MoneyFigure
+                    kobo={row.outstandingPrincipalKobo}
+                    style="detail"
+                  />
+                ),
+              },
+            ]}
+          />
         )}
-        columns={[
-          {
-            key: "title",
-            header: "Transaction",
-            onPhone: "title",
-            cell: (row) => (
-              <span className="flex flex-col">
-                <span>{row.title}</span>
-                <span className="text-caption text-muted-foreground">
-                  {row.reference}
-                </span>
-              </span>
-            ),
-          },
-          {
-            key: "investee",
-            header: "Investee",
-            onPhone: "detail",
-            cell: (row) => row.investee.name,
-          },
-          {
-            key: "commodity",
-            header: "Commodity",
-            onPhone: "detail",
-            cell: (row) => row.commodity.name,
-          },
-          {
-            key: "status",
-            header: "Status",
-            onPhone: "detail",
-            cell: (row) => STATUS_LABELS[row.status],
-          },
-          {
-            key: "outstanding",
-            header: "Outstanding",
-            align: "end",
-            onPhone: "figure",
-            cell: (row) => (
-              <MoneyFigure kobo={row.outstandingPrincipalKobo} style="detail" />
-            ),
-          },
-        ]}
-      />
+      </div>
     </div>
   );
 }

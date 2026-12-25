@@ -12,6 +12,8 @@ type ModalProps = {
   children: ReactNode;
   /** The actions, kept in reach below the content. */
   footer: ReactNode;
+  /** Wide gives a picture room to be read. */
+  size?: "default" | "wide";
 };
 
 // Centred on wider screens and a bottom sheet on phones, from one component.
@@ -25,13 +27,16 @@ export function Modal({
   description,
   children,
   footer,
+  size = "default",
 }: ModalProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-scrim backdrop-blur-sm transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Viewport className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6">
-          <Dialog.Popup className="flex max-h-[92dvh] w-full flex-col rounded-t-card bg-card shadow-raised transition-[translate,opacity,scale] duration-200 ease-out outline-none data-ending-style:translate-y-full data-starting-style:translate-y-full sm:max-h-[85dvh] sm:max-w-lg sm:rounded-card sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-95 sm:data-ending-style:opacity-0 sm:data-starting-style:translate-y-0 sm:data-starting-style:scale-95 sm:data-starting-style:opacity-0">
+          <Dialog.Popup
+            className={`${size === "wide" ? "sm:max-w-3xl" : "sm:max-w-lg"} flex max-h-[92dvh] w-full flex-col rounded-t-card bg-card shadow-raised transition-[translate,opacity,scale] duration-200 ease-out outline-none data-ending-style:translate-y-full data-starting-style:translate-y-full sm:max-h-[85dvh] sm:rounded-card sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-95 sm:data-ending-style:opacity-0 sm:data-starting-style:translate-y-0 sm:data-starting-style:scale-95 sm:data-starting-style:opacity-0`}
+          >
             <span
               aria-hidden
               className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-border sm:hidden"

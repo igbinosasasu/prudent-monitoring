@@ -34,3 +34,16 @@ export type UpdateOrganisationInput = Partial<OrganisationDetails>;
 export interface OrganisationQuery {
   kind?: OrganisationKind;
 }
+
+export interface OrganisationSearch {
+  kind: OrganisationKind;
+  /** Part of the name, in any case. Empty lists the first by name. */
+  text?: string & tags.MaxLength<120>;
+}
+
+export interface OrganisationMatches {
+  /** At most 20, by name. */
+  matches: Organisation[];
+  /** How many match in all, so the screen can ask for more letters. */
+  total: number;
+}
