@@ -34,6 +34,30 @@ Three short records explain the main choices:
 [report versions and verification](decisions/0002-report-versions-and-verification.md)
 and [access control](decisions/0003-access-control.md).
 
+## Roles and actions
+
+Prudent is one kind of user with two permissions, analyst and verifier, so the
+person who writes a report is never the one who approves it. A verifier may
+also write reports, but another verifier must verify and publish them.
+
+| Action                                             | Analyst | Verifier | Investor | Investee |
+| -------------------------------------------------- | ------- | -------- | -------- | -------- |
+| Read transactions, reports, alerts and prices      | All     | All      | Its own  | Its own  |
+| Create a transaction or change its terms           | Yes     | Yes      | No       | No       |
+| Write and submit a report, add evidence            | Yes     | Yes      | No       | No       |
+| Verify, send back or publish a report              | No      | Not own  | No       | No       |
+| Raise a risk by hand, close it with a note         | No      | Yes      | No       | No       |
+| Add or complete a recommendation                   | Yes     | Yes      | No       | No       |
+| Record or reverse a repayment, close an investment | Yes     | Yes      | No       | No       |
+| Record a price, refresh live prices                | Yes     | Yes      | No       | No       |
+| Manage investees and investors, read activity      | Yes     | Yes      | No       | No       |
+| See the break-even price                           | Yes     | Yes      | No       | Yes      |
+| See who can read its records                       | No      | No       | No       | Yes      |
+
+Taken from the `@Roles` on each route and the rules in
+`packages/domain/src/report-workflow.ts`; "Its own" means an investor reads
+only the transactions it invested in, and its own money in them.
+
 ## External data
 
 - **Soybeans: IMF Primary Commodity Prices**, series `G001.PSOYB.USD.M`,
@@ -104,8 +128,16 @@ some of them after they were built.
   own, at the cost of showing an old month's dollar price at today's rate
   (the page names the rate and date).
 - **A small shared UI kit** on Base UI with my design tokens: one modal that becomes
-  a bottom sheet on phones, one select, one date picker, one paged table, one
-  chart.
+  a bottom sheet on phones, one select, one date picker, one paged table, and
+  one set of chart components whose titles are questions and which always
+  carry a table of the same figures.
+- **Manual risks in the alerts table**, with kind `manual`, so every list,
+  count and recommendation works for them unchanged. A rule never resolves
+  one; only a verifier closes it, with a note, and the database refuses a
+  closing without one.
+- **Profit and price figures in `packages/domain`**, labelled as estimates
+  before transport, storage and other costs. Where an input is missing the
+  API returns the reason, never a zero.
 
 ## Known limitations
 
@@ -123,6 +155,11 @@ some of them after they were built.
   Vercel passes in `x-vercel-forwarded-for`; someone calling the Railway
   address directly can fake that header and get a fresh limit for each value.
 - IMF data may not be reused commercially without permission.
+- "Raise a risk" lists reports whose newest version is published. A report
+  with an amendment in progress drops out of the list until it is published
+  again, although its earlier published version would be accepted.
+- The price-below-plan rule compares with the projected selling price fixed
+  in the terms; it does not know when the stock will actually be sold.
 
 ## What production would need
 

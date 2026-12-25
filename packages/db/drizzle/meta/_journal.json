@@ -57,6 +57,13 @@
       "when": 1798162748143,
       "tag": "0007_transaction_completion",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798184800412,
+      "tag": "0008_insight_alerts",
+      "breakpoints": true
     }
   ]
 }

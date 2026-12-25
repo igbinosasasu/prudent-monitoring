@@ -32,6 +32,37 @@ export function useVisibleAlerts() {
   return useQuery(visibleAlertsQueryOptions);
 }
 
+// Under the alerts key, so anything that refreshes alerts refreshes the count.
+const openAlertCountQueryOptions = queryOptions({
+  queryKey: [ALERTS_KEY, "open-count"],
+  queryFn: () => api.alerts.open_count.openCount(connection),
+});
+
+/** How many alerts the person may see are open, for the sidebar. */
+export function useOpenAlertCount() {
+  return useQuery(openAlertCountQueryOptions);
+}
+
+export type RaiseRiskInput = api.transactions.risks.raise.Body;
+
+export function useRaiseRisk(transactionId: string) {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (input: RaiseRiskInput) =>
+      api.transactions.risks.raise(connection, transactionId, input),
+    onSuccess: refreshAll,
+  });
+}
+
+export function useCloseRisk(alertId: string) {
+  const refreshAll = useRefreshAll();
+  return useMutation({
+    mutationFn: (note: string) =>
+      api.alerts.close(connection, alertId, { note }),
+    onSuccess: refreshAll,
+  });
+}
+
 // A recommendation shows on the alerts page, the transaction's risks tab and
 // the home page, so every cached view is refreshed.
 function useRefreshAll() {

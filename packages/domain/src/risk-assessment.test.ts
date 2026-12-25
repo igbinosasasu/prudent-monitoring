@@ -10,6 +10,8 @@ import {
 const alpha: RiskInput = {
   plannedVolumeKg: 100_000,
   thresholdBps: 1_000,
+  procurementKoboPerTonne: null,
+  projectedSaleKoboPerTonne: null,
   report: { procuredVolumeKg: 80_000, soldVolumeKg: 0 },
   price: null,
   outstandingPrincipalKobo: 80_000_000_00,
@@ -98,6 +100,68 @@ describe("riskBreaches", () => {
         dueOn: "2027-03-31",
       },
     ]);
+  });
+});
+
+describe("price below plan", () => {
+  const sesame: PriceUsed = {
+    koboPerTonne: 1_350_000_00,
+    amountMinor: 1_350_000_00,
+    currency: "NGN",
+    observedOn: "2027-03-31",
+    sourceName: "Prudent demo data",
+    origin: "simulated",
+    rate: null,
+  };
+  const planned = {
+    ...alpha,
+    report: null,
+    price: sesame,
+    procurementKoboPerTonne: 1_200_000_00,
+    projectedSaleKoboPerTonne: 1_500_000_00,
+  };
+
+  it("fires at exactly 10% below the projected price, not at 9.99%", () => {
+    expect(riskBreaches(planned)).toEqual([
+      {
+        kind: "price_below_plan",
+        projectedSaleKoboPerTonne: 1_500_000_00,
+        procurementKoboPerTonne: 1_200_000_00,
+        price: sesame,
+      },
+    ]);
+    const nearly = { ...sesame, koboPerTonne: 1_350_150_00 };
+    expect(riskBreaches({ ...planned, price: nearly })).toEqual([]);
+  });
+
+  it("needs a projected price and a market price", () => {
+    expect(
+      riskBreaches({ ...planned, projectedSaleKoboPerTonne: null }),
+    ).toEqual([]);
+    expect(riskBreaches({ ...planned, price: null })).toEqual([]);
+  });
+
+  it("is a warning, and critical once below the procurement price", () => {
+    const details = {
+      kind: "price_below_plan" as const,
+      projectedSaleKoboPerTonne: 1_500_000_00,
+      procurementKoboPerTonne: 1_200_000_00,
+      price: sesame,
+    };
+    expect(alertSeverity(details)).toBe("warning");
+    expect(
+      alertSeverity({
+        ...details,
+        price: { ...sesame, koboPerTonne: 1_199_999_99 },
+      }),
+    ).toBe("critical");
+    expect(
+      alertSeverity({
+        ...details,
+        procurementKoboPerTonne: null,
+        price: { ...sesame, koboPerTonne: 1 },
+      }),
+    ).toBe("warning");
   });
 });
 

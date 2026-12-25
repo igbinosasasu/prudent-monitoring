@@ -28,7 +28,25 @@ export {
   type PriceUsed,
   type RiskAlertDetails,
   type RiskAlertKind,
+  type RuleAlertDetails,
 } from "./risk-alerts.js";
+export {
+  coverUnderFalls,
+  dealEarnings,
+  estimatedProfit,
+  owedByDueDate,
+  priceBelowPlan,
+  priceFallBps,
+  PRICE_BELOW_PLAN_BPS,
+  stockValueKobo,
+  totalsByKey,
+  visitHistory,
+  type CoverAtFall,
+  type DueEntry,
+  type Earnings,
+  type EarningsUnknownReason,
+  type Profit,
+} from "./deal-insight.js";
 export {
   breakEvenPriceKoboPerTonne,
   stockCover,

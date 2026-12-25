@@ -1,4 +1,8 @@
-import type { MilestoneProgress, MonitoringFigures } from "../risks/risk.types";
+import type {
+  CoverView,
+  MilestoneProgress,
+  MonitoringFigures,
+} from "../risks/risk.types";
 import type { tags } from "typia";
 
 export type TransactionStatus = "active" | "completed" | "cancelled";
@@ -65,6 +69,48 @@ export interface MarketFigures {
    * other investors are owed.
    */
   breakEven: { koboPerTonne: number; roomBps: number | null } | null;
+  /**
+   * What the plan expects to earn on the planned volume at the projected
+   * price, and what the stock procured so far would earn at today's price.
+   * Both before transport, storage and other costs.
+   */
+  earnings: { plan: EarningsView; today: EarningsView };
+  /** Stock cover today and if today's price fell by 10% and by 20%. */
+  coverUnderFalls: CoverAtFallView[];
+}
+
+export type EarningsView =
+  | {
+      known: true;
+      volumeKg: number;
+      sellKoboPerTonne: number;
+      profitKobo: number;
+      /** Basis points of the cost of buying the volume. */
+      profitBps: number;
+    }
+  | {
+      known: false;
+      reason:
+        | "no_procurement_price"
+        | "no_projected_price"
+        | "no_published_report"
+        | "nothing_procured"
+        | "no_price";
+    };
+
+export interface CoverAtFallView {
+  fallBps: number;
+  priceKoboPerTonne: number | null;
+  cover: CoverView;
+}
+
+/** One published visit: what had been procured and sold by then. */
+export interface VisitPoint {
+  reportId: string;
+  /** YYYY-MM-DD */
+  visitedOn: string;
+  procuredVolumeKg: number;
+  soldVolumeKg: number;
 }
 
 export interface TransactionDetail extends TransactionSummary {
@@ -83,6 +129,8 @@ export interface TransactionDetail extends TransactionSummary {
   milestones: MilestoneProgress[];
   monitoring: MonitoringFigures;
   market: MarketFigures;
+  /** Procured and sold at each published visit, by visit date. */
+  visits: VisitPoint[];
   /** True once a report is published: the terms can no longer change. */
   termsLocked: boolean;
 }

@@ -10,8 +10,7 @@ import { KeyValueList } from "@prudent/ui/components/key-value-list";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
 import { AmountField } from "@prudent/ui/components/amount-field";
 import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
-import { PriceOriginBadge } from "@prudent/ui/components/price-origin-badge";
-import { formatDate, formatPercent } from "@prudent/ui/lib/format";
+import { formatDate } from "@prudent/ui/lib/format";
 import { formatNaira } from "@prudent/ui/lib/money";
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -19,13 +18,6 @@ import { nairaWords } from "@/features/forms/naira-words";
 import { apiProblem } from "@/features/api-errors/api-problem";
 import { ConfirmDialog } from "@/features/forms/confirm-dialog";
 import { FormPanel, useFormState } from "@/features/forms/form-panel";
-import {
-  formatAge,
-  formatRate,
-  formatSourceAmount,
-  outOfDateNotice,
-  RateAttribution,
-} from "@/features/prices/price-words";
 import type { Portal } from "@/features/session/portals";
 import type { TransactionDetail } from "@/features/transactions/transactions-queries";
 import {
@@ -53,7 +45,6 @@ export function MoneyTab({
           are not.
         </p>
       )}
-      <MarketCard detail={detail} />
       {detail.investments.map((investment) => (
         <InvestmentCard
           key={investment.id}
@@ -62,123 +53,6 @@ export function MoneyTab({
         />
       ))}
     </div>
-  );
-}
-
-/** Today's price against the transaction's own prices; each line only when its inputs exist. */
-function MarketCard({ detail }: { detail: TransactionDetail }) {
-  const price = detail.monitoring.price;
-  const { estimatedMargin, breakEven } = detail.market;
-  const perTonne = (kobo: number) => (
-    <>
-      <MoneyFigure kobo={kobo} style="detail" /> per tonne
-    </>
-  );
-  const rows = [
-    ...(price
-      ? [
-          {
-            label: "Current price",
-            value: (
-              <span className="flex flex-col items-end gap-1">
-                <span>{perTonne(price.koboPerTonne)}</span>
-                <PriceOriginBadge
-                  origin={price.origin}
-                  source={price.sourceName}
-                  age={formatAge(price.ageDays)}
-                />
-                {price.rate && (
-                  <span className="flex flex-col items-end text-caption text-muted-foreground">
-                    <span>
-                      {formatSourceAmount(price.amountMinor, price.currency)} at{" "}
-                      {formatRate(price.rate.nairaPerUnit)} per {price.currency}
-                    </span>
-                    <RateAttribution />
-                  </span>
-                )}
-              </span>
-            ),
-          },
-        ]
-      : []),
-    ...(detail.procurementPriceKoboPerTonne === null
-      ? []
-      : [
-          {
-            label: "Procurement price",
-            value: perTonne(detail.procurementPriceKoboPerTonne),
-          },
-        ]),
-    ...(detail.projectedSalePriceKoboPerTonne === null
-      ? []
-      : [
-          {
-            label: "Projected selling price",
-            value: perTonne(detail.projectedSalePriceKoboPerTonne),
-          },
-        ]),
-    ...(estimatedMargin
-      ? [
-          {
-            label: "Estimated margin at today's price",
-            value: (
-              <span className="flex flex-col items-end">
-                <span>{perTonne(estimatedMargin.koboPerTonne)}</span>
-                <span className="text-caption text-muted-foreground">
-                  {formatPercent(estimatedMargin.bps)} of the procurement price,
-                  an estimate
-                </span>
-              </span>
-            ),
-          },
-        ]
-      : []),
-    ...(breakEven
-      ? [
-          {
-            label: "Break-even price",
-            value: (
-              <span className="flex flex-col items-end">
-                <span>{perTonne(breakEven.koboPerTonne)}</span>
-                {breakEven.roomBps !== null && (
-                  <span className="text-caption text-muted-foreground">
-                    {breakEven.roomBps >= 0
-                      ? `Today's price can fall ${formatPercent(breakEven.roomBps)} before reaching it`
-                      : `Today's price is already ${formatPercent(-breakEven.roomBps)} below it`}
-                  </span>
-                )}
-              </span>
-            ),
-          },
-        ]
-      : []),
-  ];
-  const notice = price && outOfDateNotice(price);
-
-  return (
-    <Card>
-      <div className="flex flex-col gap-1">
-        <h2 className="text-section-title">Market</h2>
-        <p className="text-body text-muted-foreground">
-          Today&apos;s market price against this transaction&apos;s own prices.
-          The margin is an estimate: the stock is sold later, not at
-          today&apos;s price.
-        </p>
-      </div>
-      {notice && (
-        <div className="flex flex-col items-start gap-1.5">
-          <Badge variant="warning">Out of date</Badge>
-          <p className="text-body text-muted-foreground">{notice}</p>
-        </div>
-      )}
-      {rows.length === 0 ? (
-        <p className="text-body text-muted-foreground">
-          No market price or transaction prices are recorded yet.
-        </p>
-      ) : (
-        <KeyValueList rows={rows} />
-      )}
-    </Card>
   );
 }
 

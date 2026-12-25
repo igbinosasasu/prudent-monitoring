@@ -16,9 +16,10 @@ import {
   formatPercent,
   formatTonnes,
 } from "@prudent/ui/lib/format";
+import { cn } from "@prudent/ui/lib/utils";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { apiProblem, isNotFound } from "@/features/api-errors/api-problem";
 import { ConfirmDialog } from "@/features/forms/confirm-dialog";
 import { NotFound } from "@/features/not-found/not-found";
@@ -132,7 +133,7 @@ export function ReportReview({
             shown.id === newest.id && detail.actions?.edit.allowed === true
           }
         />
-        <aside className="flex flex-col gap-6 lg:sticky lg:top-8">
+        <StickyWhenItFits>
           {detail.actions && (
             <WorkflowCard
               detail={detail}
@@ -169,9 +170,43 @@ export function ReportReview({
             </div>
           </Card>
           <ReportTimeline history={detail.history} />
-        </aside>
+        </StickyWhenItFits>
       </div>
     </div>
+  );
+}
+
+// Space kept above and below a sticky column: its top-8, and as much again.
+const STICKY_MARGIN_PX = 64;
+
+/**
+ * The side column follows the reader down the page only while it fits the
+ * screen. Taller, a sticky column would hide its own end until the page ends.
+ */
+function StickyWhenItFits({ children }: { children: ReactNode }) {
+  const column = useRef<HTMLElement>(null);
+  const [fits, setFits] = useState(true);
+  useEffect(() => {
+    const element = column.current;
+    if (!element) return;
+    const check = () =>
+      setFits(element.offsetHeight <= window.innerHeight - STICKY_MARGIN_PX);
+    const observer = new ResizeObserver(check);
+    observer.observe(element);
+    window.addEventListener("resize", check);
+    check();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", check);
+    };
+  }, []);
+  return (
+    <aside
+      ref={column}
+      className={cn("flex flex-col gap-6", fits && "lg:sticky lg:top-8")}
+    >
+      {children}
+    </aside>
   );
 }
 

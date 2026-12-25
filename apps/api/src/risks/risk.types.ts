@@ -2,7 +2,11 @@ import type { tags } from "typia";
 import type { CurrentPrice } from "../market/market.types";
 
 export type AlertKind =
-  "procurement_shortfall" | "low_stock_cover" | "milestone_overdue";
+  | "procurement_shortfall"
+  | "low_stock_cover"
+  | "milestone_overdue"
+  | "price_below_plan"
+  | "manual";
 export type AlertSeverity = "warning" | "critical";
 
 export type CoverView =
@@ -66,6 +70,19 @@ export type AlertFigures =
       milestoneId: string;
       title: string;
       dueOn: string;
+    }
+  | {
+      kind: "price_below_plan";
+      projectedSaleKoboPerTonne: number;
+      procurementKoboPerTonne: number | null;
+      price: PriceUsedView;
+      /** How far today's price is below the projected price, in basis points of it. */
+      belowPlanBps: number;
+    }
+  | {
+      kind: "manual";
+      title: string;
+      finding: string;
     };
 
 /** The price an alert's rule used, kept so the figure can be checked later. */
@@ -100,6 +117,10 @@ export interface RecommendationView {
 
 export interface AlertView extends Breach {
   id: string;
+  /** A rule's alert, or a risk a Prudent verifier raised from a published report. */
+  raisedBy: { kind: "rule" } | { kind: "prudent"; name: string };
+  /** How a manual risk was closed; null while open and for a rule's alert. */
+  closing: { by: string; note: string } | null;
   transaction: { id: string; reference: string; title: string };
   recommendations: RecommendationView[];
   status: "open" | "resolved";
@@ -121,4 +142,21 @@ export interface RecommendationInput {
   responsibleParty: "investor" | "investee" | "prudent";
   /** YYYY-MM-DD, today or later. */
   dueOn: string & tags.Format<"date">;
+}
+
+/** A risk the rules cannot see, raised by a verifier from a published report. */
+export interface RaiseRiskInput {
+  title: string & tags.MinLength<1> & tags.MaxLength<160>;
+  finding: string & tags.MinLength<1> & tags.MaxLength<4000>;
+  severity: AlertSeverity;
+  /** A report on the same transaction with a published version. */
+  reportId: string & tags.Format<"uuid">;
+}
+
+export interface CloseRiskInput {
+  note: string & tags.MinLength<1> & tags.MaxLength<2000>;
+}
+
+export interface OpenAlertCount {
+  open: number;
 }

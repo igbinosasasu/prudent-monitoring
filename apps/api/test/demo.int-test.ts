@@ -56,13 +56,19 @@ describe("demo data", () => {
   });
 
   it("raises Alpha's alert from the rule, naming 100 t, 80 t and 10%", async () => {
+    // Alpha's shortfall, and Meridian's lithium at NGN 1.2m, 11.1% below its
+    // projected NGN 1.35m. Horizon's soybeans have no price offline.
     const prudent = await portfolioOf("analyst@prudent.example");
-    expect(prudent.openAlerts).toBe(1);
+    expect(prudent.openAlerts).toBe(2);
     const alerts = await request(server)
       .get("/api/alerts")
       .set("origin", WEB_ORIGIN)
       .set("cookie", await signIn(server, "investor.a@capital.example"));
-    expect(alerts.body).toHaveLength(1);
+    // The earlier visit's overdue milestone was resolved by the later one.
+    const open = (alerts.body as { status: string }[]).filter(
+      (alert) => alert.status === "open",
+    );
+    expect(open).toHaveLength(1);
     const [alert] = alerts.body;
     expect(alert.transaction.title).toBe("Alpha sesame, harvest season");
     expect(alert.figures).toEqual({
@@ -114,5 +120,31 @@ describe("demo data", () => {
     expect(cover.get("Meridian lithium, Nasarawa")).toMatchObject({
       coverHundredths: 139,
     });
+  });
+
+  it("gives Alpha and Meridian two published visits, so charts over time have two points", async () => {
+    const analyst = await signIn(server, "analyst@prudent.example");
+    const list = await request(server)
+      .get("/api/transactions")
+      .set("origin", WEB_ORIGIN)
+      .set("cookie", analyst);
+    const visits = new Map<string, number[]>();
+    for (const row of list.body as { id: string; title: string }[]) {
+      const detail = await request(server)
+        .get(`/api/transactions/${row.id}`)
+        .set("origin", WEB_ORIGIN)
+        .set("cookie", analyst);
+      visits.set(
+        row.title,
+        (detail.body.visits as { procuredVolumeKg: number }[]).map(
+          (visit) => visit.procuredVolumeKg,
+        ),
+      );
+    }
+    expect(visits.get("Alpha sesame, harvest season")).toEqual([
+      45_000, 80_000,
+    ]);
+    expect(visits.get("Meridian lithium, Nasarawa")).toEqual([30_000, 58_000]);
+    expect(visits.get("Horizon soybeans, Kaduna")).toEqual([]);
   });
 });

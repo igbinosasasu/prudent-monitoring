@@ -6,6 +6,9 @@ import {
 import type { DatabaseExecutor } from "@prudent/db";
 import {
   breakEvenPriceKoboPerTonne,
+  coverUnderFalls,
+  dealEarnings,
+  type Earnings,
   estimatedMargin,
   investorExposure,
   outstandingPrincipal,
@@ -26,6 +29,7 @@ import type {
   CreateTransactionInput,
   InvestmentInput,
   InvestmentView,
+  EarningsView,
   MarketFigures,
   PastDeal,
   TransactionDetail,
@@ -262,6 +266,13 @@ export class TransactionsService {
       market: marketFigures({
         priceKoboPerTonne: figures.price?.koboPerTonne ?? null,
         procurementKoboPerTonne: record.procurementPriceKoboPerTonne,
+        projectedSaleKoboPerTonne: record.projectedSalePriceKoboPerTonne,
+        plannedVolumeKg: record.plannedVolumeKg,
+        procuredVolumeKg: figures.procuredVolumeKg,
+        hasPublishedReport: figures.currentReport !== null,
+        // Risk is judged on the whole deal: cover compares stock with
+        // everything owed, the same figure the cover on the page uses.
+        dealOutstandingKobo: assessment.outstandingKobo,
         unsoldVolumeKg:
           figures.procuredVolumeKg !== null && figures.soldVolumeKg !== null
             ? unsoldVolumeKg(figures.procuredVolumeKg, figures.soldVolumeKg)
@@ -269,6 +280,7 @@ export class TransactionsService {
         // Prudent and the investee see the total owed; an investor only its own.
         totalOutstandingKobo: scope.party === "investor" ? null : outstanding,
       }),
+      visits: assessment.visits,
       termsLocked,
     };
   }
@@ -498,7 +510,12 @@ function throwIfFields(fields: FieldProblem[]): void {
 function marketFigures(input: {
   priceKoboPerTonne: number | null;
   procurementKoboPerTonne: number | null;
+  projectedSaleKoboPerTonne: number | null;
+  plannedVolumeKg: number;
+  procuredVolumeKg: number | null;
+  hasPublishedReport: boolean;
   unsoldVolumeKg: number | null;
+  dealOutstandingKobo: number;
   totalOutstandingKobo: number | null;
 }): MarketFigures {
   const price = input.priceKoboPerTonne;
@@ -511,6 +528,13 @@ function marketFigures(input: {
           input.unsoldVolumeKg,
         )
       : null;
+  const earnings = dealEarnings({
+    plannedVolumeKg: input.plannedVolumeKg,
+    procuredVolumeKg: input.procuredVolumeKg,
+    procurementKoboPerTonne: input.procurementKoboPerTonne,
+    projectedSaleKoboPerTonne: input.projectedSaleKoboPerTonne,
+    marketKoboPerTonne: price,
+  });
   return {
     estimatedMargin:
       price !== null && input.procurementKoboPerTonne !== null
@@ -524,5 +548,27 @@ function marketFigures(input: {
             roomBps:
               price === null ? null : roomAboveBreakEvenBps(price, breakEven),
           },
+    earnings: {
+      plan: earningsView(earnings.plan),
+      today: earningsView(earnings.today),
+    },
+    coverUnderFalls: coverUnderFalls({
+      hasPublishedReport: input.hasPublishedReport,
+      unsoldVolumeKg: input.unsoldVolumeKg ?? 0,
+      priceKoboPerTonne: price,
+      outstandingPrincipalKobo: input.dealOutstandingKobo,
+    }),
   };
+}
+
+function earningsView(earnings: Earnings): EarningsView {
+  return earnings.known
+    ? {
+        known: true,
+        volumeKg: earnings.volumeKg,
+        sellKoboPerTonne: earnings.sellKoboPerTonne,
+        profitKobo: earnings.profit.kobo,
+        profitBps: earnings.profit.bps,
+      }
+    : earnings;
 }

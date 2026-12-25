@@ -5,6 +5,7 @@ const ALERT_KINDS: Record<string, string> = {
   procurement_shortfall: "procurement behind plan",
   low_stock_cover: "low stock cover",
   milestone_overdue: "a milestone overdue",
+  price_below_plan: "the price below plan",
 };
 
 function text(details: Record<string, unknown>, key: string): string | null {
@@ -58,6 +59,10 @@ export function activitySentence(entry: ActivityEntry): string {
       return `An alert opened by itself for ${alertKind(details)}.`;
     case "risk_alert.resolved":
       return `An alert for ${alertKind(details)} resolved by itself.`;
+    case "risk_alert.raised":
+      return `${who} raised a risk: ${text(details, "title") ?? "a finding"}`;
+    case "risk_alert.closed":
+      return `${who} closed a risk: ${text(details, "note") ?? "with a note"}`;
     case "recommendation.added":
       return `${who} recommended: ${text(details, "action") ?? "an action"}`;
     case "recommendation.completed":

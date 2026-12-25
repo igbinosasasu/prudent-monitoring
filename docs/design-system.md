@@ -122,11 +122,15 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 **Toast.** Short news after an action, such as what a price refresh found: bottom right, or bottom on phones, on a frosted `card` surface, with a green, red or blue icon and a dismiss button. Six seconds, and announced to screen readers.
 
-**Alert card.** A plain card: a tinted round icon (red octagon for critical, amber triangle for warning, green tick for resolved), the title and a badge in words, then the sentence and the figures it came from.
+**Alert card.** A plain card: a tinted round icon (red octagon for critical, amber triangle for warning, green tick for resolved), the title and a badge in words, then the sentence, then its figures as small tiles (label above, figure below, on `secondary`, four across from 640px and two on phones) with where a price came from in a caption line below. Its last line says "Raised by rule" or "Raised by Prudent" with the verifier's name. A risk closed by hand shows "Closed by" and the note in a `secondary` box.
 
-**Report review.** A reading column of 720px with a side card holding status, the publish preview, version history, timeline and actions. On phones the actions stick to the bottom. A version checked again shows an amber "Round 2" badge beside its status, for Prudent only.
+**Recommendation card.** Each recommendation is its own bordered card, the same on the Risks tab, the Alerts page and the investee home: a round check on the left, the action, then a chip for who acts ("Investee to act"), a due chip (grey, red "Overdue since" when late, green "Completed" when done) and who recommended it. For Prudent the check is a button, 44px to touch, with a "Mark completed" tooltip; for everyone else it is a plain ring, red when overdue. A completed card turns `secondary` with a green tick and muted text.
 
-**Timeline.** Oldest first, a small dot per event joined by a thin line: what happened, the version, who and when in Lagos time. A sent-back note sits under its event in a `secondary` box. The dot is amber for sent back, green for published, grey otherwise. Outside Prudent it lists only published facts.
+**Navigation count.** The Alerts item carries the number open as a small `secondary` pill after its label, said in words to screen readers ("Alerts, 2 open"). Collapsed, a small dot on the icon and the number in the tooltip. Nothing when none is open.
+
+**Report review.** A reading column of 720px with a side card holding status, the publish preview, version history, timeline and actions. The side column stays in view while the page scrolls only when it fits the screen; taller, it scrolls with the page so its end can be reached. On phones the actions stick to the bottom. A version checked again shows an amber "Round 2" badge beside its status, for Prudent only.
+
+**Timeline.** Oldest first, a small dot per event joined by a thin line: what happened, the version, who and when in Lagos time. A sent-back note sits under its event in a `secondary` box. The dot is amber for sent back, green for published, grey otherwise. Outside Prudent it lists only published facts. A long timeline scrolls inside its card, at most 420px tall, opened at the newest event; once there is more above, the top edge fades out over 48px (a mask, not a colour) to say so. The scroll area takes keyboard focus and is named "Timeline".
 
 **Evidence.** Each file is a row: a 64px preview, the name, type and size, a "File details" control and Download. A photo previews as itself, scaled down and loaded lazily, and opens in a wide modal; a PDF shows a file icon with its type and opens in a new tab. "File details" opens the SHA-256 with one line on what it is for. On the report form, chosen files wait in a list and upload when the draft is saved, each with progress, a tick when done, or its own error with Retry.
 
@@ -134,11 +138,19 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 **List filter.** All, Active and Completed as one row of toggles above a transaction list, All by default. The chosen one is a raised `card` pill.
 
-**Loading, empty, error.** Skeletons shaped like the content: the table skeleton has a header and rows, the stat strip skeleton has label, figure and context per stat, and detail cards have label and value rows. A skeleton's corners match what it stands in for. Empty states say what will appear and offer the next action. Errors say what happened and what to do: a `destructive` icon in a `destructive-muted` circle, the title in body ink, the explanation muted, and a normal secondary button. Never a red panel behind text.
+**Loading, empty, error.** Skeletons shaped like the content: the table skeleton has a header and rows, the stat strip skeleton has label, figure and context per stat, and detail cards have label and value rows. A skeleton's corners match what it stands in for. A skeleton has the height of the page it stands in for, so nothing moves when the content arrives: labels that never change (a back link, stat labels) are drawn for real, each bar sits in a line as tall as the text it stands for, and lines that wrap on phones wrap in the skeleton too. The end-to-end test fails if the transaction page, its Market tab or a report page moves more than 0.01 while loading. Empty states say what will appear and offer the next action. Errors say what happened and what to do: a `destructive` icon in a `destructive-muted` circle, the title in body ink, the explanation muted, and a normal secondary button. Never a red panel behind text.
 
 **Navigation.** Sidebar items are muted text pills; the current page is a `brand-muted` pill with `brand` text. Whether the sidebar is collapsed is kept in a cookie, so the server draws it right and it never flashes open.
 
-**Charts.** Recharts, through the one `PriceChart` in `packages/ui`. One `brand` line, faint horizontal gridlines, no gradient fill, a tooltip with the month and price, colours read from the theme's variables. Hidden from screen readers, with a table of the same figures beside it. Only where it answers a question.
+**Charts.** Recharts, through `packages/ui`: `PriceChart` for a price history, and `BarChart`, `TimeChart`, `ChartCard`, `ChartTable` and `ChartSkeleton` for the rest. Every chart sits in a `ChartCard` whose title is the question it answers ("Is procurement on track?"), with one line on what it shows below. The drawing is hidden from screen readers; "Show the figures as a table" opens the same figures as a table. More than one series gets a legend in words. Each mark has a tooltip with its value. With nothing to draw, the card says why in a `secondary` box instead of drawing zeros. Its skeleton is the title, the line and the plot area. Bars have 4px rounded ends and a 2px gap; lines are 2px with 8px dots; gridlines are `border`, axes have no lines. A reference line, such as cover of 1.00 or the planned volume, is dashed and named. A simulated price is named in the chart's labels ("Today (simulated)"). Figures come from the API, never worked out in the component. No pies, gradients or 3D.
+
+| Token        | Light     | Dark      | Use                                                    |
+| ------------ | --------- | --------- | ------------------------------------------------------ |
+| `chart-1`    | `#2447B8` | `#5B83F0` | First series: procured, repaid, today                  |
+| `chart-2`    | `#D0621F` | `#E76624` | Second series: sold, outstanding, owed                 |
+| `chart-plan` | `#8A8D94` | `#6B717C` | The plan, read as context against the series beside it |
+
+The two series pass a colour-vision check in both themes (difference of 28 or more for red-green and blue-yellow colour blindness, and 32 or more for full colour vision) and are 3:1 or more against the card. Status colours stay for status: a series is never painted amber or red.
 
 ## Theme switch
 
@@ -156,4 +168,4 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 ## Never
 
-Gradients, glow, emoji, decorative icons, greetings, stock photos, charts with no question behind them, colour without words. Blur only behind a scrim and on toasts, never on cards or page surfaces.
+Gradients (the one exception is the timeline's scroll fade, which is a mask on the content, not a colour), glow, emoji, decorative icons, greetings, stock photos, charts with no question behind them, colour without words. Blur only behind a scrim and on toasts, never on cards or page surfaces.

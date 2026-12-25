@@ -29,6 +29,9 @@
   --color-warning-muted: var(--warning-muted);
   --color-destructive: var(--destructive);
   --color-destructive-muted: var(--destructive-muted);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-plan: var(--chart-plan);
 
   --shadow-card: var(--card-shadow);
   --shadow-raised: var(--raised-shadow);
@@ -95,6 +98,11 @@
   --warning-muted: #fcf0d9;
   --destructive: #b42318;
   --destructive-muted: #fdeae8;
+  /* Two series told apart by every kind of colour vision, 3:1 or more on the
+     card; grey is only for the plan, which the others are read against. */
+  --chart-1: #2447b8;
+  --chart-2: #d0621f;
+  --chart-plan: #8a8d94;
   --card-shadow:
     0 1px 2px rgb(20 22 26 / 0.04), 0 4px 16px rgb(20 22 26 / 0.04);
   --raised-shadow: 0 12px 32px rgb(20 22 26 / 0.12);
@@ -121,6 +129,9 @@
   --warning-muted: #2e2410;
   --destructive: #ff9c93;
   --destructive-muted: #331716;
+  --chart-1: #5b83f0;
+  --chart-2: #e76624;
+  --chart-plan: #6b717c;
   --card-shadow: none;
   --raised-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
   color-scheme: dark;

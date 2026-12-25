@@ -1,5 +1,13 @@
 import { Injectable } from "@nestjs/common";
-import { investorExposure } from "@prudent/domain";
+import {
+  daysBetween,
+  investorExposure,
+  lagosToday,
+  owedByDueDate,
+  stockValueKobo,
+  totalsByKey,
+  unsoldVolumeKg,
+} from "@prudent/domain";
 import type { AccessScope } from "../access/access-scope";
 import { DatabaseConnection } from "../database.connection";
 import { RisksService } from "../risks/risks.service";
@@ -11,7 +19,12 @@ import type {
   Portfolio,
   PortfolioAction,
   PortfolioTransaction,
+  StockWorth,
+  UpcomingDate,
 } from "./portfolio.types";
+import type { TransactionDetail } from "../transactions/transaction.types";
+
+const DUE_SOON_DAYS = 30;
 import { PortfolioRepository } from "./portfolio.repository";
 
 @Injectable()
@@ -72,6 +85,15 @@ export class PortfolioService {
           detail.milestones.find(
             (milestone) => milestone.state !== "completed",
           ) ?? null,
+        milestones: detail.milestones,
+        dues: owedByDueDate(
+          detail.investments.map((investment) => ({
+            dueOn: investment.principalDueOn,
+            outstandingKobo: investment.outstandingPrincipalKobo,
+            repaidKobo: investment.repaidKobo,
+          })),
+        ),
+        stock: stockWorth(detail),
         openAlerts: mine.length,
         criticalAlerts: mine.filter((alert) => alert.severity === "critical")
           .length,
@@ -93,7 +115,44 @@ export class PortfolioService {
           transaction: alert.transaction,
         })),
     );
+    const today = lagosToday(new Date());
+    const upcoming = details
+      .flatMap((detail) => upcomingDates(detail))
+      .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
+    const kinds = new Map<
+      PortfolioAction["alertKind"],
+      { open: number; critical: number }
+    >();
+    for (const alert of open) {
+      const tally = kinds.get(alert.figures.kind) ?? { open: 0, critical: 0 };
+      kinds.set(alert.figures.kind, {
+        open: tally.open + 1,
+        critical: tally.critical + (alert.severity === "critical" ? 1 : 0),
+      });
+    }
     return {
+      byCommodity: totalsByKey(
+        rows.map((row) => ({
+          key: row.commodity,
+          kobo: row.outstandingPrincipalKobo,
+        })),
+      ).map(({ key, kobo }) => ({ commodity: key, outstandingKobo: kobo })),
+      byInvestee: totalsByKey(
+        rows.map((row) => ({
+          key: row.investee.name,
+          kobo: row.outstandingPrincipalKobo,
+        })),
+      ).map(({ key, kobo }) => ({ investee: key, outstandingKobo: kobo })),
+      alertsByKind: [...kinds]
+        .map(([kind, tally]) => ({ kind, ...tally }))
+        .sort((a, b) => b.open - a.open || a.kind.localeCompare(b.kind)),
+      upcoming,
+      milestonesDueSoon: upcoming.filter(
+        (date) =>
+          date.kind === "milestone" &&
+          !date.overdue &&
+          daysBetween(today, date.dueOn) <= DUE_SOON_DAYS,
+      ),
       principalKobo: investorExposure(rows.map((row) => row.principalKobo)),
       repaidKobo: investorExposure(rows.map((row) => row.repaidKobo)),
       outstandingPrincipalKobo: investorExposure(
@@ -147,4 +206,52 @@ export class PortfolioService {
       closed: closedAt !== null,
     }));
   }
+}
+
+function stockWorth(detail: TransactionDetail): StockWorth {
+  const { cover, procuredVolumeKg, soldVolumeKg, price } = detail.monitoring;
+  if (!cover.known) return { known: false, reason: cover.reason };
+  // A known cover means a published report and a price exist.
+  if (procuredVolumeKg === null || soldVolumeKg === null || price === null) {
+    throw new Error(`Cover known without its inputs on ${detail.reference}`);
+  }
+  const unsold = unsoldVolumeKg(procuredVolumeKg, soldVolumeKg);
+  return {
+    known: true,
+    unsoldVolumeKg: unsold,
+    valueKobo: stockValueKobo(unsold, price.koboPerTonne),
+    owedKobo: detail.outstandingPrincipalKobo,
+  };
+}
+
+/** Principal still owed on each visible investment, and unfinished milestones. */
+function upcomingDates(detail: TransactionDetail): UpcomingDate[] {
+  const transaction = {
+    id: detail.id,
+    reference: detail.reference,
+    title: detail.title,
+  };
+  const today = lagosToday(new Date());
+  return [
+    ...detail.investments
+      .filter((investment) => investment.outstandingPrincipalKobo > 0)
+      .map((investment): UpcomingDate => ({
+        kind: "principal",
+        dueOn: investment.principalDueOn,
+        title: investment.investor.name,
+        amountKobo: investment.outstandingPrincipalKobo,
+        overdue: investment.principalDueOn < today,
+        transaction,
+      })),
+    ...detail.milestones
+      .filter((milestone) => milestone.state !== "completed")
+      .map((milestone): UpcomingDate => ({
+        kind: "milestone",
+        dueOn: milestone.dueOn,
+        title: milestone.title,
+        amountKobo: null,
+        overdue: milestone.state === "overdue",
+        transaction,
+      })),
+  ];
 }

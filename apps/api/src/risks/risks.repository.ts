@@ -13,7 +13,8 @@ import {
   type DatabaseExecutor,
 } from "@prudent/db";
 import type { RiskAlertDetails } from "@prudent/domain";
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { visibleTransactions, type AccessScope } from "../access/access-scope";
 
 export interface PublishedVersion {
@@ -35,6 +36,14 @@ export interface AlertRecord {
   openedAt: Date;
   resolvedAt: Date | null;
   reportVersion: { reportId: string; version: number } | null;
+  /** Set only on a manual risk. */
+  manual: {
+    title: string;
+    finding: string;
+    raisedBy: string;
+    closedBy: string | null;
+    closeNote: string | null;
+  } | null;
   transaction: {
     id: string;
     reference: string;
@@ -51,6 +60,8 @@ export class RisksRepository {
         plannedVolumeKg: transactions.plannedVolumeKg,
         shortfallThresholdBps: transactions.shortfallThresholdBps,
         commodityId: transactions.commodityId,
+        procurementPriceKoboPerTonne: transactions.procurementPriceKobo,
+        projectedSalePriceKoboPerTonne: transactions.projectedSalePriceKobo,
       })
       .from(transactions)
       .where(eq(transactions.id, transactionId));
@@ -214,10 +225,91 @@ export class RisksRepository {
     return alert ?? null;
   }
 
+  async transactionStatus(executor: DatabaseExecutor, id: string) {
+    const [row] = await executor
+      .select({ status: transactions.status })
+      .from(transactions)
+      .where(eq(transactions.id, id));
+    return row?.status ?? null;
+  }
+
+  /** Open alerts on the transactions the scope may see. */
+  async openCount(
+    executor: DatabaseExecutor,
+    scope: AccessScope,
+  ): Promise<number> {
+    const [row] = await executor
+      .select({ open: count() })
+      .from(riskAlerts)
+      .innerJoin(transactions, eq(transactions.id, riskAlerts.transactionId))
+      .where(and(eq(riskAlerts.status, "open"), visibleTransactions(scope)));
+    return row?.open ?? 0;
+  }
+
+  /** The published version of a report on this transaction, if it has one. */
+  async publishedVersionOf(
+    executor: DatabaseExecutor,
+    transactionId: string,
+    reportId: string,
+  ): Promise<string | null> {
+    const [row] = await executor
+      .select({ id: reportVersions.id })
+      .from(reportVersions)
+      .innerJoin(
+        monitoringReports,
+        eq(monitoringReports.id, reportVersions.reportId),
+      )
+      .where(
+        and(
+          eq(monitoringReports.id, reportId),
+          eq(monitoringReports.transactionId, transactionId),
+          eq(reportVersions.status, "published"),
+        ),
+      );
+    return row?.id ?? null;
+  }
+
+  async raise(
+    executor: DatabaseExecutor,
+    risk: {
+      transactionId: string;
+      severity: "warning" | "critical";
+      reportVersionId: string;
+      raisedBy: string;
+      title: string;
+      finding: string;
+    },
+  ): Promise<string> {
+    // The id is chosen here so the details can carry it: the one-open-alert
+    // index then treats each manual risk as its own breach.
+    const id = crypto.randomUUID();
+    await executor.insert(riskAlerts).values({
+      ...risk,
+      id,
+      kind: "manual",
+      details: { kind: "manual", id },
+    });
+    return id;
+  }
+
+  async close(
+    executor: DatabaseExecutor,
+    id: string,
+    closing: { closedBy: string; closeNote: string },
+  ): Promise<void> {
+    const now = new Date();
+    await executor
+      .update(riskAlerts)
+      .set({ ...closing, status: "resolved", resolvedAt: now, updatedAt: now })
+      .where(eq(riskAlerts.id, id));
+  }
+
   private async selectAlerts(
     executor: DatabaseExecutor,
     where: SQL | undefined,
   ): Promise<AlertRecord[]> {
+    const raiser = alias(user, "raiser");
+    const closer = alias(user, "closer");
     const rows = await executor
       .select({
         id: riskAlerts.id,
@@ -228,6 +320,11 @@ export class RisksRepository {
         resolvedAt: riskAlerts.resolvedAt,
         reportId: reportVersions.reportId,
         version: reportVersions.version,
+        title: riskAlerts.title,
+        finding: riskAlerts.finding,
+        raisedBy: raiser.name,
+        closedBy: closer.name,
+        closeNote: riskAlerts.closeNote,
         transaction: {
           id: transactions.id,
           reference: transactions.reference,
@@ -241,17 +338,35 @@ export class RisksRepository {
         reportVersions,
         eq(reportVersions.id, riskAlerts.reportVersionId),
       )
+      .leftJoin(raiser, eq(raiser.id, riskAlerts.raisedBy))
+      .leftJoin(closer, eq(closer.id, riskAlerts.closedBy))
       .where(where)
       // Open first, then the most recent.
       .orderBy(
         sql`${riskAlerts.status} = 'open' desc`,
         desc(riskAlerts.openedAt),
       );
-    return rows.map(({ reportId, version, ...alert }) => ({
-      ...alert,
-      reportVersion:
-        reportId !== null && version !== null ? { reportId, version } : null,
-    }));
+    return rows.map(
+      ({
+        reportId,
+        version,
+        title,
+        finding,
+        raisedBy,
+        closedBy,
+        closeNote,
+        ...alert
+      }) => ({
+        ...alert,
+        reportVersion:
+          reportId !== null && version !== null ? { reportId, version } : null,
+        // The database requires all three on a manual risk and none elsewhere.
+        manual:
+          title !== null && finding !== null && raisedBy !== null
+            ? { title, finding, raisedBy, closedBy, closeNote }
+            : null,
+      }),
+    );
   }
 
   async recommendations(

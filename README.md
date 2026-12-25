@@ -102,11 +102,23 @@ around the day it runs. `ALLOW_DEMO_RESET=true pnpm demo:reset` drops every
 table in `DATABASE_URL`, migrates, seeds the people and runs the demo, and
 signs everyone out. It refuses to run without `ALLOW_DEMO_RESET=true`.
 
-| Transaction | Investor   | State after the demo                                                                    |
-| ----------- | ---------- | --------------------------------------------------------------------------------------- |
-| Alpha       | Investor A | ₦100m, ₦20m repaid; 80 of 100 t; published; 20% shortfall alert with one recommendation |
-| Horizon     | Investor A | ₦50m, nothing repaid; 76 of 80 t; report in review, written by the analyst              |
-| Meridian    | Investor B | ₦60m, ₦10m repaid; 58 of 60 t; published; healthy, cover 1.39                           |
+| Transaction | Investor   | State after the demo                                                                               |
+| ----------- | ---------- | -------------------------------------------------------------------------------------------------- |
+| Alpha       | Investor A | ₦100m, ₦20m repaid; 45 t, then 80 of 100 t; published; 20% shortfall alert with one recommendation |
+| Horizon     | Investor A | ₦50m, nothing repaid; 76 of 80 t; report in review, written by the analyst                         |
+| Meridian    | Investor B | ₦60m, ₦10m repaid; 30 t, then 58 of 60 t; published; cover 1.39, price 11.1% below plan (warning)  |
+
+Alpha and Meridian each have an earlier published visit about five weeks
+before the latest, so the charts over time have two points.
+
+| Commodity | Procurement | Projected selling | Today's price            | Below plan | Alert   |
+| --------- | ----------- | ----------------- | ------------------------ | ---------- | ------- |
+| Sesame    | ₦1,150,000  | ₦1,500,000        | ₦1,400,000, simulated    | 6.7%       | None    |
+| Soybeans  | ₦520,000    | ₦700,000          | about ₦622,756, IMF feed | 11.0%      | Warning |
+| Lithium   | ₦950,000    | ₦1,350,000        | ₦1,200,000, simulated    | 11.1%      | Warning |
+
+The prices are the ones the demo already used, not chosen to raise an alert.
+Horizon's alert opens only once its report is published.
 
 Sesame (₦1,400,000 a tonne) and lithium (₦1,200,000) carry prices marked
 Simulated. No free public sesame feed was found, and the IMF lithium price is
@@ -117,6 +129,28 @@ low-cover alert; a later price can give a different figure. Evidence files are
 tiny PDFs that say inside they are fictional.
 
 ## Who sees what
+
+Prudent is one kind of user with two permissions, analyst and verifier, so the
+person who writes a report is never the one who approves it. A verifier may
+also write reports, but another verifier must verify and publish them.
+
+| Action                                             | Analyst | Verifier | Investor | Investee |
+| -------------------------------------------------- | ------- | -------- | -------- | -------- |
+| Read transactions, reports, alerts and prices      | All     | All      | Its own  | Its own  |
+| Create a transaction or change its terms           | Yes     | Yes      | No       | No       |
+| Write and submit a report, add evidence            | Yes     | Yes      | No       | No       |
+| Verify, send back or publish a report              | No      | Not own  | No       | No       |
+| Raise a risk by hand, close it with a note         | No      | Yes      | No       | No       |
+| Add or complete a recommendation                   | Yes     | Yes      | No       | No       |
+| Record or reverse a repayment, close an investment | Yes     | Yes      | No       | No       |
+| Record a price, refresh live prices                | Yes     | Yes      | No       | No       |
+| Manage investees and investors, read activity      | Yes     | Yes      | No       | No       |
+| See the break-even price                           | Yes     | Yes      | No       | Yes      |
+| See who can read its records                       | No      | No       | No       | Yes      |
+
+Taken from the `@Roles` on each route and the rules in
+`packages/domain/src/report-workflow.ts`; "Its own" means an investor reads
+only the transactions it invested in, and its own money in them.
 
 Every API route declares the roles that may use it, or that it is public; a
 route that declares neither is refused. Only `/api/health` is public. Prudent
@@ -135,8 +169,13 @@ access check as download: an investor or investee sees only files on published
 versions of its own transactions. Report history outside Prudent shows only
 published facts, never a sent-back note or a round number. An
 investor sees only its own repayments; the investee sees every repayment on its
-transactions. Both read every recommendation on the alerts they can see. Risks
-are re-checked when the API starts and every hour, so an overdue milestone
+transactions. Both read every recommendation on the alerts they can see. Rules raise alerts
+for procurement behind plan, stock cover below 1.00, an overdue milestone and
+today's price 10% or more below the projected selling price (critical when it
+is also below the procurement price). Rule alerts resolve by themselves; a risk
+raised by a verifier stays open until a verifier closes it with a note, and
+both are audited. Risks are re-checked after every price refresh, when the API
+starts and every hour, so an overdue milestone
 raises its alert without anyone acting; a Postgres advisory lock lets only one
 API instance run the check at a time.
 

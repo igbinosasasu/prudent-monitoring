@@ -12,15 +12,35 @@ import { signIn } from "@/features/session/auth-requests";
 
 // Demo accounts for reviewers. Choosing one fills in the email only; the
 // password is shared separately with the test credentials.
-const DEMO_ACCOUNTS = [
-  { label: "Prudent analyst", email: "analyst@prudent.example" },
-  { label: "Prudent verifier", email: "verifier@prudent.example" },
-  { label: "Second verifier", email: "second.verifier@prudent.example" },
-  { label: "Investor A", email: "investor.a@capital.example" },
-  { label: "Investor B", email: "investor.b@capital.example" },
-  { label: "Alpha Commodities", email: "alpha@commodities.example" },
-  { label: "Horizon Trading", email: "horizon@trading.example" },
-  { label: "Meridian Minerals", email: "meridian@minerals.example" },
+// Grouped by who they are, each with what that person can do, so a reviewer
+// knows which account to choose before signing in.
+const DEMO_GROUPS = [
+  {
+    title: "Prudent",
+    can: "Prudent staff. An analyst writes reports, records repayments and prices; a verifier checks and publishes them and raises risks. Nobody approves their own work.",
+    accounts: [
+      { label: "Analyst", email: "analyst@prudent.example" },
+      { label: "Verifier", email: "verifier@prudent.example" },
+      { label: "Second verifier", email: "second.verifier@prudent.example" },
+    ],
+  },
+  {
+    title: "Investor",
+    can: "Reads the transactions it invested in, its own money only, and published reports.",
+    accounts: [
+      { label: "Investor A", email: "investor.a@capital.example" },
+      { label: "Investor B", email: "investor.b@capital.example" },
+    ],
+  },
+  {
+    title: "Investee",
+    can: "Reads its own transactions, what it owes and the actions Prudent asks of it.",
+    accounts: [
+      { label: "Alpha Commodities", email: "alpha@commodities.example" },
+      { label: "Horizon Trading", email: "horizon@trading.example" },
+      { label: "Meridian Minerals", email: "meridian@minerals.example" },
+    ],
+  },
 ] as const;
 
 export function LoginForm() {
@@ -128,7 +148,7 @@ export function LoginForm() {
         </Card>
 
         <section
-          className="flex flex-col gap-3"
+          className="flex flex-col gap-5"
           aria-labelledby="demo-accounts"
         >
           <div className="flex flex-col gap-1">
@@ -139,23 +159,33 @@ export function LoginForm() {
               Choose one to fill in its email, then enter the demo password.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {DEMO_ACCOUNTS.map((account) => (
-              <Button
-                key={account.email}
-                type="button"
-                variant="secondary"
-                className="aria-pressed:bg-brand-muted aria-pressed:text-brand"
-                aria-pressed={email === account.email}
-                onClick={() => {
-                  setEmail(account.email);
-                  setError(null);
-                }}
-              >
-                {account.label}
-              </Button>
-            ))}
-          </div>
+          {DEMO_GROUPS.map((group) => (
+            <div key={group.title} className="flex flex-col gap-2">
+              <div className="flex flex-col gap-0.5">
+                <h3 className="text-label">{group.title}</h3>
+                <p className="text-caption text-muted-foreground">
+                  {group.can}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {group.accounts.map((account) => (
+                  <Button
+                    key={account.email}
+                    type="button"
+                    variant="secondary"
+                    className="aria-pressed:bg-brand-muted aria-pressed:text-brand"
+                    aria-pressed={email === account.email}
+                    onClick={() => {
+                      setEmail(account.email);
+                      setError(null);
+                    }}
+                  >
+                    {account.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          ))}
         </section>
       </main>
     </div>

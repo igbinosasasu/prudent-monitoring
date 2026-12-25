@@ -251,6 +251,8 @@ type NavItemProps = Omit<ComponentProps<"a">, "children"> & {
   icon: ReactNode;
   label: string;
   current?: boolean;
+  /** A number beside the label, such as open alerts; nothing when zero. */
+  count?: { value: number; words: string };
   render?: useRender.RenderProp;
 };
 
@@ -261,20 +263,24 @@ export function NavItem({
   icon,
   label,
   current = false,
+  count,
   render,
   className,
   ...props
 }: NavItemProps) {
   const collapsed = useSidebarCollapsed();
+  const shown = count && count.value > 0 ? count : null;
+  // The number is said once, in words, whether the sidebar is open or not.
+  const named = shown ? `${label}, ${shown.words}` : label;
   const item = useRender({
     render,
     defaultTagName: "a",
     props: {
       "aria-current": current ? "page" : undefined,
-      "aria-label": collapsed ? label : undefined,
+      "aria-label": collapsed || shown ? named : undefined,
       ...props,
       className: cn(
-        "flex h-10 items-center gap-3 rounded-full text-label text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground pointer-coarse:h-11 [&_svg]:size-[18px] [&_svg]:shrink-0",
+        "relative flex h-10 items-center gap-3 rounded-full text-label text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground pointer-coarse:h-11 [&_svg]:size-[18px] [&_svg]:shrink-0",
         collapsed ? "w-10 justify-center" : "px-3",
         current && "bg-brand-muted text-brand hover:bg-brand-muted",
         className,
@@ -285,9 +291,23 @@ export function NavItem({
             {icon}
           </span>
           {!collapsed && <span className="truncate">{label}</span>}
+          {shown &&
+            (collapsed ? (
+              <span
+                aria-hidden
+                className="absolute top-1.5 right-1.5 size-2 rounded-full bg-destructive"
+              />
+            ) : (
+              <span
+                aria-hidden
+                className="ml-auto rounded-full bg-secondary px-2 text-caption text-foreground tabular-nums"
+              >
+                {shown.value}
+              </span>
+            ))}
         </>
       ),
     },
   });
-  return collapsed ? <Hint label={label}>{item}</Hint> : item;
+  return collapsed ? <Hint label={named}>{item}</Hint> : item;
 }

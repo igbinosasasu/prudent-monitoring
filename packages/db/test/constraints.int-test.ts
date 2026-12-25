@@ -304,6 +304,77 @@ describe("risk alerts", () => {
   );
 });
 
+describe("manual risks", () => {
+  const manual = async (db: Parameters<typeof seedAlpha>[0]) => {
+    const { transaction, report } = await seedAlpha(db);
+    const [version] = await db
+      .insert(reportVersions)
+      .values(publishedVersion(report.id, 1))
+      .returning();
+    const id = crypto.randomUUID();
+    return {
+      id,
+      transactionId: transaction.id,
+      kind: "manual" as const,
+      severity: "critical" as const,
+      details: { kind: "manual" as const, id },
+      reportVersionId: version!.id,
+      raisedBy: VERIFIER_ID,
+      title: "Warehouse roof leaking",
+      finding: "Water on the bottom row of bags.",
+    };
+  };
+
+  rolledBack("keeps two open manual risks on one transaction", async (db) => {
+    const risk = await manual(db);
+    await db.insert(riskAlerts).values(risk);
+    const id = crypto.randomUUID();
+    await db.insert(riskAlerts).values({
+      ...risk,
+      id,
+      details: { kind: "manual", id },
+      title: "Scale broken",
+    });
+  });
+
+  rolledBack("refuses a manual risk without its report", async (db) => {
+    const risk = await manual(db);
+    const error = await refusal(db, () =>
+      db.insert(riskAlerts).values({ ...risk, reportVersionId: null }),
+    );
+    expect(error.constraint).toBe("risk_alerts_manual_has_finding");
+  });
+
+  rolledBack("refuses a rule alert that names a person", async (db) => {
+    const { transaction } = await seedAlpha(db);
+    const error = await refusal(db, () =>
+      db.insert(riskAlerts).values({
+        ...alphaShortfall(transaction.id),
+        raisedBy: VERIFIER_ID,
+      }),
+    );
+    expect(error.constraint).toBe("risk_alerts_manual_has_finding");
+  });
+
+  rolledBack("closes a manual risk only with who and a note", async (db) => {
+    const risk = await manual(db);
+    const resolved = {
+      ...risk,
+      status: "resolved" as const,
+      resolvedAt: new Date(),
+    };
+    const error = await refusal(db, () =>
+      db.insert(riskAlerts).values(resolved),
+    );
+    expect(error.constraint).toBe("risk_alerts_manual_closed_with_note");
+    await db.insert(riskAlerts).values({
+      ...resolved,
+      closedBy: VERIFIER_ID,
+      closeNote: "Roof repaired; checked on the next visit.",
+    });
+  });
+});
+
 describe("submitted reports", () => {
   rolledBack(
     "refuses to change the findings of a version in review",

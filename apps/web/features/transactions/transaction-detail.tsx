@@ -7,23 +7,25 @@ import { ErrorState } from "@prudent/ui/components/error-state";
 import { KeyValueList } from "@prudent/ui/components/key-value-list";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
 import { PageTab, PageTabs } from "@prudent/ui/components/page-tabs";
-import {
-  DetailsSkeleton,
-  HeaderSkeleton,
-  Skeleton,
-  StatStripSkeleton,
-} from "@prudent/ui/components/skeleton";
+import { DetailsSkeleton, Skeleton } from "@prudent/ui/components/skeleton";
 import { Stat, StatStrip } from "@prudent/ui/components/stat-strip";
 import {
   formatDate,
   formatPercent,
   formatTonnes,
 } from "@prudent/ui/lib/format";
+import {
+  ChartCard,
+  ChartTable,
+  TimeChart,
+} from "@prudent/ui/components/charts";
 import { CircleCheck, Lock, Pencil } from "lucide-react";
+import { cn } from "@prudent/ui/lib/utils";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CoverMeter } from "@prudent/ui/components/cover-meter";
 import { isNotFound } from "@/features/api-errors/api-problem";
+import { MarketTab } from "@/features/market/market-tab";
 import { MonitoringTab } from "@/features/reports/monitoring-tab";
 import { MoneyTab } from "@/features/repayments/money-tab";
 import { AlertList } from "@/features/risks/alert-list";
@@ -39,6 +41,7 @@ import {
 const TABS = [
   { value: "overview", label: "Overview" },
   { value: "monitoring", label: "Monitoring" },
+  { value: "market", label: "Market" },
   { value: "money", label: "Money" },
   { value: "risks", label: "Risks" },
 ] as const;
@@ -69,19 +72,10 @@ export function TransactionDetail({
 
   if (transaction.isPending) {
     return (
-      <div className="flex flex-col gap-8" aria-busy="true">
-        <HeaderSkeleton />
-        <StatStripSkeleton />
-        <div className="flex h-10 items-center gap-6 border-b">
-          {[0, 1, 2, 3].map((tab) => (
-            <Skeleton key={tab} className="h-4 w-20 rounded-inner" />
-          ))}
-        </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <DetailsSkeleton rows={5} />
-          <DetailsSkeleton rows={5} />
-        </div>
-      </div>
+      <TransactionSkeleton
+        portal={portal}
+        transactionsHref={transactionsHref(portal)}
+      />
     );
   }
   if (transaction.isError) {
@@ -176,7 +170,7 @@ export function TransactionDetail({
 
       <StatStrip>
         <Stat
-          label="Outstanding"
+          label={STAT_LABELS[0]}
           figure={
             <MoneyFigure
               kobo={detail.outstandingPrincipalKobo}
@@ -190,7 +184,7 @@ export function TransactionDetail({
           }
         />
         <Stat
-          label="Procured against plan"
+          label={STAT_LABELS[1]}
           figure={
             monitoring.procuredVolumeKg === null
               ? "-"
@@ -205,7 +199,7 @@ export function TransactionDetail({
           }
         />
         <Stat
-          label="Stock cover"
+          label={STAT_LABELS[2]}
           figure={<CoverMeter cover={coverReading(monitoring.cover)} />}
           context={
             monitoring.cover.known && monitoring.price
@@ -214,7 +208,7 @@ export function TransactionDetail({
           }
         />
         <Stat
-          label="Next milestone"
+          label={STAT_LABELS[3]}
           figure={nextMilestone ? formatDate(nextMilestone.dueOn) : "None"}
           context={
             nextMilestone ? nextMilestone.title : "Every milestone is complete"
@@ -251,8 +245,15 @@ export function TransactionDetail({
             completed={detail.status === "completed"}
           />
         )}
+        {tab === "market" && <MarketTab detail={detail} />}
         {tab === "money" && <MoneyTab detail={detail} portal={portal} />}
-        {tab === "risks" && <AlertList portal={portal} transactionId={id} />}
+        {tab === "risks" && (
+          <AlertList
+            portal={portal}
+            transactionId={id}
+            completed={detail.status === "completed"}
+          />
+        )}
       </div>
     </div>
   );
@@ -261,6 +262,9 @@ export function TransactionDetail({
 function OverviewTab({ detail }: { detail: Detail }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      <div className="lg:col-span-2">
+        <ProcurementOverVisits detail={detail} />
+      </div>
       <Card>
         <div className="flex flex-col gap-5">
           <h2 className="text-section-title">Activity</h2>
@@ -338,6 +342,159 @@ function OverviewTab({ detail }: { detail: Detail }) {
     </div>
   );
 }
+
+/** Procured and sold at each published visit, against the planned volume. */
+function ProcurementOverVisits({ detail }: { detail: Detail }) {
+  return (
+    <ChartCard
+      question="Is procurement on track?"
+      reference={`Planned: ${formatTonnes(detail.plannedVolumeKg)}`}
+      description="What each published visit counted, by visit date, against the planned volume."
+      legend={[
+        { label: "Procured", tone: "first" },
+        { label: "Sold", tone: "second" },
+      ]}
+      empty={
+        detail.visits.length === 0
+          ? "No report has been published yet, so nothing has been counted."
+          : null
+      }
+      table={
+        <ChartTable
+          caption="Procured and sold at each published visit"
+          rows={detail.visits}
+          category={{
+            header: "Visit",
+            cell: (visit) => formatDate(visit.visitedOn),
+          }}
+          columns={[
+            {
+              header: "Procured",
+              cell: (visit) => formatTonnes(visit.procuredVolumeKg),
+            },
+            {
+              header: "Sold",
+              cell: (visit) => formatTonnes(visit.soldVolumeKg),
+            },
+            {
+              header: "Planned",
+              cell: () => formatTonnes(detail.plannedVolumeKg),
+            },
+          ]}
+        />
+      }
+    >
+      <TimeChart
+        rows={detail.visits}
+        category={(visit) => formatDate(visit.visitedOn)}
+        series={[
+          {
+            key: "procured",
+            label: "Procured",
+            tone: "first",
+            value: (visit) => visit.procuredVolumeKg,
+          },
+          {
+            key: "sold",
+            label: "Sold",
+            tone: "second",
+            value: (visit) => visit.soldVolumeKg,
+          },
+        ]}
+        format={formatTonnes}
+        reference={detail.plannedVolumeKg}
+      />
+    </ChartCard>
+  );
+}
+
+/** A text line's height, holding a bar the size of the words it stands for. */
+function Line({ text, width }: { text: string; width: string }) {
+  return (
+    <span className={cn("flex items-center", text)}>
+      <span className="invisible w-0">.</span>
+      <Skeleton className={cn("h-[0.75em] rounded-inner", width)} />
+    </span>
+  );
+}
+
+/**
+ * The page as it will be, so nothing moves when the figures arrive: the link
+ * and stat labels are real, and each bar has the height of the line it stands
+ * for. On phones the title, the line below it and each stat's note wrap, so
+ * the skeleton wraps them too.
+ */
+function TransactionSkeleton({
+  portal,
+  transactionsHref,
+}: {
+  portal: Portal;
+  transactionsHref: string;
+}) {
+  return (
+    <div className="flex flex-col gap-10" aria-busy="true">
+      <header className="flex flex-col gap-2">
+        <Link
+          href={transactionsHref}
+          className="-my-2.5 w-fit py-2.5 text-label text-muted-foreground hover:text-foreground"
+        >
+          Transactions
+        </Link>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-2">
+            <Line text="text-page-title" width="w-72 max-w-full" />
+            <span className="sm:hidden">
+              <Line text="text-page-title" width="w-40" />
+            </span>
+            <Line text="text-body" width="w-96 max-w-full" />
+            <span className="sm:hidden">
+              <Line text="text-body" width="w-32" />
+            </span>
+          </div>
+          {portal === "prudent" && (
+            <Skeleton className="h-10 w-32 shrink-0 sm:h-8 sm:w-56" />
+          )}
+        </div>
+      </header>
+      <StatStrip>
+        {STAT_LABELS.map((label) => (
+          <Stat
+            key={label}
+            label={label}
+            figure={<Line text="text-figure" width="w-24" />}
+            context={
+              <>
+                <Line text="text-caption" width="w-32 max-w-full" />
+                <Line text="text-caption" width="w-24" />
+                <span className="sm:hidden">
+                  <Line text="text-caption" width="w-20" />
+                </span>
+              </>
+            }
+          />
+        ))}
+      </StatStrip>
+      <div className="flex flex-col gap-6">
+        <div className="flex h-10 items-center gap-6 border-b">
+          {TABS.map((tab) => (
+            <Skeleton key={tab.value} className="h-4 w-20 rounded-inner" />
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <DetailsSkeleton rows={5} />
+          <DetailsSkeleton rows={5} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const STAT_LABELS = [
+  "Outstanding",
+  "Procured against plan",
+  "Stock cover",
+  "Next milestone",
+] as const;
 
 // Prudent's home is a dashboard; its full list lives under /transactions.
 function transactionsHref(portal: Portal): string {

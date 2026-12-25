@@ -8,8 +8,10 @@ import { Modal } from "@prudent/ui/components/modal";
 import { SelectField } from "@prudent/ui/components/select";
 import { TextAreaField } from "@prudent/ui/components/text-field";
 import { formatDate } from "@prudent/ui/lib/format";
-import { Plus } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Hint } from "@prudent/ui/components/app-shell";
+import { cn } from "@prudent/ui/lib/utils";
+import { Check, CircleCheck, Plus } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { apiProblem } from "@/features/api-errors/api-problem";
 import { useFocusFirstError } from "@/features/forms/use-focus-first-error";
 import type { Portal } from "@/features/session/portals";
@@ -27,14 +29,26 @@ const RESPONSIBLE: Record<Recommendation["responsibleParty"], string> = {
   prudent: "Prudent",
 };
 
-const STATES: Record<
-  Recommendation["state"],
-  { label: string; variant: BadgeVariant }
-> = {
-  open: { label: "Open", variant: "neutral" },
-  overdue: { label: "Overdue", variant: "destructive" },
-  completed: { label: "Completed", variant: "success" },
+const TO_ACT: Record<Recommendation["responsibleParty"], string> = {
+  investee: "Investee to act",
+  investor: "Investors to act",
+  prudent: "Prudent to act",
 };
+
+const DUE: Record<Recommendation["state"], BadgeVariant> = {
+  open: "neutral",
+  overdue: "destructive",
+  completed: "success",
+};
+
+function dueWords(recommendation: Recommendation): string {
+  if (recommendation.completedAt) {
+    return `Completed ${formatDate(recommendation.completedAt.slice(0, 10))}`;
+  }
+  return recommendation.state === "overdue"
+    ? `Overdue since ${formatDate(recommendation.dueOn)}`
+    : `Due ${formatDate(recommendation.dueOn)}`;
+}
 
 /** What Prudent recommends on an alert; only Prudent adds or completes them. */
 export function RecommendationList({
@@ -64,13 +78,14 @@ export function RecommendationList({
           responsible and by when.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y">
+        <ul className="flex flex-col gap-2">
           {alert.recommendations.map((recommendation) => (
-            <RecommendationRow
-              key={recommendation.id}
-              recommendation={recommendation}
-              portal={portal}
-            />
+            <li key={recommendation.id}>
+              <RecommendationCard
+                recommendation={recommendation}
+                canComplete={portal === "prudent"}
+              />
+            </li>
           ))}
         </ul>
       )}
@@ -85,16 +100,23 @@ export function RecommendationList({
   );
 }
 
-function RecommendationRow({
+/**
+ * One recommendation as a task: a round check on the left (a button for
+ * Prudent, a plain mark for everyone else), the action, then who and when.
+ * The investee home shows the same card, with the transaction below.
+ */
+export function RecommendationCard({
   recommendation,
-  portal,
+  canComplete,
+  footer,
 }: {
   recommendation: Recommendation;
-  portal: Portal;
+  canComplete: boolean;
+  footer?: ReactNode;
 }) {
   const complete = useCompleteRecommendation();
   const [problem, setProblem] = useState<string | null>(null);
-  const state = STATES[recommendation.state];
+  const done = recommendation.state === "completed";
 
   async function handleComplete() {
     setProblem(null);
@@ -106,38 +128,68 @@ function RecommendationRow({
   }
 
   return (
-    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-body">{recommendation.action}</p>
-        <Badge variant={state.variant}>{state.label}</Badge>
-      </div>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground">
-        <span>
-          {RESPONSIBLE[recommendation.responsibleParty]} is responsible
-        </span>
-        <span>
-          {recommendation.completedAt
-            ? `Completed ${formatDate(recommendation.completedAt.slice(0, 10))}`
-            : `Due ${formatDate(recommendation.dueOn)}`}
-        </span>
-        <span>Recommended by {recommendation.createdBy}</span>
-      </p>
-      {portal === "prudent" && recommendation.state !== "completed" && (
-        <Button
-          variant="quiet"
-          className="w-fit"
-          disabled={complete.isPending}
-          onClick={() => void handleComplete()}
-        >
-          Mark completed
-        </Button>
+    <div
+      className={cn(
+        "flex items-start gap-3 rounded-field border p-4",
+        done && "bg-secondary",
       )}
-      {problem && (
-        <p role="alert" className="text-caption text-destructive">
-          {problem}
+    >
+      {done ? (
+        <CircleCheck
+          aria-hidden
+          className="mt-px size-6 shrink-0 fill-success text-card"
+        />
+      ) : canComplete ? (
+        <Hint label="Mark completed" side="top">
+          <button
+            type="button"
+            aria-label={`Mark completed: ${recommendation.action}`}
+            disabled={complete.isPending}
+            onClick={() => void handleComplete()}
+            className="group -m-2.5 flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"
+          >
+            <span className="flex size-6 items-center justify-center rounded-full border-2 border-input transition-colors group-hover:border-success group-hover:bg-success-muted">
+              <Check
+                aria-hidden
+                className="size-3.5 text-success opacity-0 group-hover:opacity-100"
+              />
+            </span>
+          </button>
+        </Hint>
+      ) : (
+        <span
+          aria-hidden
+          className={cn(
+            "mt-px size-6 shrink-0 rounded-full border-2",
+            recommendation.state === "overdue"
+              ? "border-destructive"
+              : "border-input",
+          )}
+        />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <p className={cn("text-body", done && "text-muted-foreground")}>
+          {recommendation.action}
         </p>
-      )}
-    </li>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            {TO_ACT[recommendation.responsibleParty]}
+          </Badge>
+          <Badge variant={DUE[recommendation.state]}>
+            {dueWords(recommendation)}
+          </Badge>
+          <span className="text-caption text-muted-foreground">
+            Recommended by {recommendation.createdBy}
+          </span>
+        </div>
+        {footer}
+        {problem && (
+          <p role="alert" className="text-caption text-destructive">
+            {problem}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

@@ -63,3 +63,23 @@ export function lagosDate(daysFromToday: number): string {
   lagos.setUTCDate(lagos.getUTCDate() + daysFromToday);
   return lagos.toISOString().slice(0, 10);
 }
+
+/** A YYYY-MM-DD date as the app writes it, "25 Dec 2026". */
+export function formatLagos(isoDate: string): string {
+  const [year, month, day] = isoDate.split("-");
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  return `${Number(day)} ${months[Number(month) - 1] ?? ""} ${year}`;
+}

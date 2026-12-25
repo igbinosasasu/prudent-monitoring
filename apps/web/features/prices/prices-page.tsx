@@ -334,7 +334,7 @@ function PriceDetails({ price }: { price: CurrentPrice }) {
 
 const RECENT_MONTHS = 6;
 
-function PriceHistory({ entry }: { entry: CommodityPrices }) {
+export function PriceHistory({ entry }: { entry: CommodityPrices }) {
   const [showAll, setShowAll] = useState(false);
   const points = entry.history;
   const currency = points.at(-1)?.currency ?? "USD";

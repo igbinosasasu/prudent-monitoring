@@ -2,6 +2,8 @@ export const RISK_ALERT_KINDS = [
   "procurement_shortfall",
   "low_stock_cover",
   "milestone_overdue",
+  "price_below_plan",
+  "manual",
 ] as const;
 
 export type RiskAlertKind = (typeof RISK_ALERT_KINDS)[number];
@@ -53,4 +55,18 @@ export type RiskAlertDetails =
       title: string;
       /** YYYY-MM-DD. */
       dueOn: string;
-    };
+    }
+  | {
+      kind: "price_below_plan";
+      projectedSaleKoboPerTonne: number;
+      /** Null when no procurement price is agreed; it then cannot be critical. */
+      procurementKoboPerTonne: number | null;
+      price: PriceUsed;
+    }
+  // A person raised it from a published report. What they found is kept in
+  // the alert's own columns, since no rule produced it. The id is the alert's
+  // own, so each manual risk is its own breach.
+  | { kind: "manual"; id: string };
+
+/** The alerts a rule raises and resolves; a manual risk is closed by a person. */
+export type RuleAlertDetails = Exclude<RiskAlertDetails, { kind: "manual" }>;

@@ -3,7 +3,8 @@ import {
   procurementShortfallAlertFires,
   unsoldVolumeKg,
 } from "./procurement.js";
-import type { PriceUsed, RiskAlertDetails } from "./risk-alerts.js";
+import { priceBelowPlan } from "./deal-insight.js";
+import type { PriceUsed, RuleAlertDetails } from "./risk-alerts.js";
 import { stockCover } from "./stock-cover.js";
 import { toBig } from "./whole-numbers.js";
 
@@ -12,6 +13,8 @@ export type AlertSeverity = "warning" | "critical";
 export interface RiskInput {
   plannedVolumeKg: number;
   thresholdBps: number;
+  procurementKoboPerTonne: number | null;
+  projectedSaleKoboPerTonne: number | null;
   /** The current published report by visit date, or null if none. */
   report: { procuredVolumeKg: number; soldVolumeKg: number } | null;
   /** The current price in naira, or null if none can be worked out. */
@@ -32,8 +35,8 @@ export interface RiskInput {
  * caller opens an alert for each one not yet open, refreshes those already
  * open, and resolves any open alert no longer listed.
  */
-export function riskBreaches(input: RiskInput): RiskAlertDetails[] {
-  const breaches: RiskAlertDetails[] = [];
+export function riskBreaches(input: RiskInput): RuleAlertDetails[] {
+  const breaches: RuleAlertDetails[] = [];
   const { report, price } = input;
 
   if (
@@ -70,6 +73,19 @@ export function riskBreaches(input: RiskInput): RiskAlertDetails[] {
     }
   }
 
+  if (
+    price &&
+    input.projectedSaleKoboPerTonne !== null &&
+    priceBelowPlan(price.koboPerTonne, input.projectedSaleKoboPerTonne)
+  ) {
+    breaches.push({
+      kind: "price_below_plan",
+      projectedSaleKoboPerTonne: input.projectedSaleKoboPerTonne,
+      procurementKoboPerTonne: input.procurementKoboPerTonne,
+      price,
+    });
+  }
+
   for (const milestone of input.milestones) {
     if (
       milestoneState(milestone.dueOn, milestone.completedOn, input.today) ===
@@ -88,9 +104,10 @@ export function riskBreaches(input: RiskInput): RiskAlertDetails[] {
 
 /**
  * Low cover means the stock no longer repays what is owed, so it is always
- * critical. A shortfall is critical once it reaches twice its threshold.
+ * critical. A shortfall is critical once it reaches twice its threshold. A
+ * price below plan is critical once it is also below the procurement price.
  */
-export function alertSeverity(details: RiskAlertDetails): AlertSeverity {
+export function alertSeverity(details: RuleAlertDetails): AlertSeverity {
   switch (details.kind) {
     case "low_stock_cover":
       return "critical";
@@ -103,11 +120,16 @@ export function alertSeverity(details: RiskAlertDetails): AlertSeverity {
     }
     case "milestone_overdue":
       return "warning";
+    case "price_below_plan":
+      return details.procurementKoboPerTonne !== null &&
+        details.price.koboPerTonne < details.procurementKoboPerTonne
+        ? "critical"
+        : "warning";
   }
 }
 
 /** Two alerts are the same breach when their keys match. */
-export function breachKey(details: RiskAlertDetails): string {
+export function breachKey(details: RuleAlertDetails): string {
   return details.kind === "milestone_overdue"
     ? `${details.kind}:${details.milestoneId}`
     : details.kind;

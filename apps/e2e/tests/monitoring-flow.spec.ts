@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   choose,
+  formatLagos,
   lagosDate,
   pickDate,
   search,
@@ -163,6 +164,50 @@ test("a transaction from creation to repayment, seen by each party", async ({
     }
   });
 
+  await test.step("a verifier raises a risk by hand; an analyst cannot", async () => {
+    await analyst.goto(`${transactionUrl}?tab=risks`);
+    await expect(
+      analyst.getByRole("button", { name: "Raise a risk" }),
+    ).toBeDisabled();
+    await expect(
+      analyst.getByText(/Only a verifier can raise a risk/),
+    ).toBeVisible();
+    await verifier.goto(`${transactionUrl}?tab=risks`);
+    await verifier.getByRole("button", { name: "Raise a risk" }).click();
+    const dialog = verifier.getByRole("dialog");
+    await dialog
+      .getByLabel("Title", { exact: true })
+      .fill("Bags stored on bare floor");
+    await dialog
+      .getByLabel("What was found")
+      .fill("Ten bags rest on the floor, not on pallets.");
+    await choose(verifier, "Severity", "Warning");
+    await choose(
+      verifier,
+      "From the published report",
+      `First site visit, ${formatLagos(lagosDate(0))}`,
+    );
+    await dialog.getByRole("button", { name: "Raise risk" }).click();
+    await expect(dialog).toBeHidden();
+    await investorA.goto(`/investor/transactions/${transactionId}?tab=risks`);
+    await expect(
+      investorA.getByText("Bags stored on bare floor"),
+    ).toBeVisible();
+    await expect(investorA.getByText(/Raised by Prudent/)).toBeVisible();
+  });
+
+  await test.step("the Market tab answers its questions in charts", async () => {
+    await investorA.goto(`/investor/transactions/${transactionId}?tab=market`);
+    await expect(
+      investorA.getByRole("heading", {
+        name: "What would this deal earn at today's price?",
+      }),
+    ).toBeVisible();
+    await expect(
+      investorA.getByText("Break-even", { exact: true }),
+    ).toHaveCount(0);
+  });
+
   await test.step("8. A repayment lowers what is owed", async () => {
     await expectOwed(investorA, "₦10,000,000");
     await analyst.goto(`${transactionUrl}?tab=money`);
@@ -173,6 +218,21 @@ test("a transaction from creation to repayment, seen by each party", async ({
     await dialog.getByRole("button", { name: "Record repayment" }).click();
     await expect(dialog).toBeHidden();
     await expectOwed(investorA, "₦8,000,000");
+  });
+
+  await test.step("pages do not move as their figures arrive", async () => {
+    for (const width of [1440, 390]) {
+      for (const path of [
+        transactionUrl,
+        `${transactionUrl}?tab=market`,
+        reportUrl,
+      ]) {
+        expect(
+          await layoutShift(analyst, path, width),
+          `${path} at ${width}px`,
+        ).toBeLessThan(0.01);
+      }
+    }
   });
 
   await test.step("an investor cannot open another investor's transaction", async () => {
@@ -229,6 +289,41 @@ test("a transaction from creation to repayment, seen by each party", async ({
     await expect(investorA.getByText(/Alpha|Horizon/)).toHaveCount(0);
   });
 });
+
+/**
+ * How far a page moves while it loads, as the browser scores it (layout
+ * shift; Google calls under 0.1 good). Moves just after a click do not count.
+ * A fresh page each time, so one observer counts one load.
+ */
+const LAYOUT_SHIFT_OBSERVER = `
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) {
+      if (entry.hadRecentInput) continue;
+      const root = document.documentElement;
+      root.dataset.layoutShift = String(
+        Number(root.dataset.layoutShift ?? 0) + entry.value,
+      );
+    }
+  }).observe({ type: "layout-shift", buffered: true });
+`;
+
+async function layoutShift(
+  signedInPage: Page,
+  path: string,
+  width: number,
+): Promise<number> {
+  const page = await signedInPage.context().newPage();
+  await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+  // Runs in the browser before the page's own scripts, so it sees every move.
+  await page.addInitScript({ content: LAYOUT_SHIFT_OBSERVER });
+  await page.goto(path, { waitUntil: "networkidle" });
+  await page.waitForTimeout(1000);
+  const score = Number(
+    await page.evaluate("document.documentElement.dataset.layoutShift ?? 0"),
+  );
+  await page.close();
+  return score;
+}
 
 async function expectOwed(page: Page, amount: string) {
   await page.goto("/investor");

@@ -18,6 +18,7 @@ import type {
 
 export * as past_deals from "./past_deals/index";
 export * as reports from "./reports/index";
+export * as risks from "./risks/index";
 
 /**
  * @controller TransactionsController.list

@@ -20,6 +20,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { AwaitingVerification } from "@/features/reports/awaiting-verification";
 import { useAwaitingVerification } from "@/features/reports/reports-queries";
 import { coverReading } from "@/features/risks/cover-reading";
+import { RecommendationCard } from "@/features/risks/recommendations";
 import {
   byStatus,
   StatusFilter,
@@ -27,6 +28,18 @@ import {
   type StatusChoice,
 } from "@/features/transactions/status-filter";
 import { ActivityList } from "./activity-list";
+import {
+  AlertsByKind,
+  MilestoneTimeline,
+  MoneyByCommodity,
+  OutstandingByInvestee,
+  OwedByDueDate,
+  ProcurementByDeal,
+  RepaidByDeal,
+  StockWorth,
+  UpcomingDates,
+  WhoCanSee,
+} from "./home-charts";
 import {
   usePortfolio,
   type Portfolio,
@@ -236,6 +249,16 @@ export function PrudentHome() {
             </StatStrip>
           </div>
           <AwaitingVerification />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <OutstandingByInvestee portfolio={portfolio} />
+            <AlertsByKind portfolio={portfolio} />
+          </div>
+          <UpcomingDates
+            dates={portfolio.milestonesDueSoon}
+            portal="prudent"
+            title="Milestones due in the next 30 days"
+            empty="No milestone falls due in the next 30 days."
+          />
           <Section
             title="Latest activity"
             link={{ href: "/prudent/activity", label: "All activity" }}
@@ -293,6 +316,21 @@ export function InvestorHome() {
               />
             </StatStrip>
           </div>
+          <div className="grid gap-6 lg:grid-cols-2">
+            <MoneyByCommodity portfolio={portfolio} />
+            <RepaidByDeal portfolio={portfolio} />
+          </div>
+          <ProcurementByDeal
+            portfolio={portfolio}
+            question="Is procurement on track?"
+            withSold={false}
+          />
+          <UpcomingDates
+            dates={portfolio.upcoming}
+            portal="investor"
+            title="Upcoming dates"
+            empty="No principal or milestone is still to come."
+          />
           <Section
             title="Transactions"
             link={{ href: "/investor/alerts", label: "Alerts" }}
@@ -433,40 +471,40 @@ export function InvesteeHome() {
                   </p>
                 </Card>
               ) : (
-                <Card>
-                  <ul className="flex flex-col divide-y">
-                    {portfolio.actions.map((action) => (
-                      <li
-                        key={action.id}
-                        className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <span className="text-body">{action.action}</span>
-                          <Badge
-                            variant={
-                              action.state === "overdue"
-                                ? "destructive"
-                                : "neutral"
-                            }
+                <ul className="flex flex-col gap-2">
+                  {portfolio.actions.map((action) => (
+                    <li key={action.id}>
+                      <RecommendationCard
+                        recommendation={action}
+                        canComplete={false}
+                        footer={
+                          <Link
+                            href={`/investee/transactions/${action.transaction.id}?tab=risks`}
+                            className="-my-2.5 w-fit py-2.5 text-caption text-brand hover:underline"
                           >
-                            {action.state === "overdue"
-                              ? "Overdue"
-                              : `Due ${formatDate(action.dueOn)}`}
-                          </Badge>
-                        </div>
-                        <Link
-                          href={`/investee/transactions/${action.transaction.id}?tab=risks`}
-                          className="-my-2.5 w-fit py-2.5 text-caption text-muted-foreground hover:text-foreground"
-                        >
-                          {action.transaction.reference} ·{" "}
-                          {action.transaction.title}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </Card>
+                            {action.transaction.reference} ·{" "}
+                            {action.transaction.title}
+                          </Link>
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
               )}
             </Section>
+            <ProcurementByDeal
+              portfolio={portfolio}
+              question="Am I on track?"
+              withSold
+            />
+            <div className="grid gap-6 lg:grid-cols-2">
+              <OwedByDueDate portfolio={portfolio} />
+              <StockWorth portfolio={portfolio} />
+            </div>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <MilestoneTimeline portfolio={portfolio} />
+              <WhoCanSee />
+            </div>
             <Section title="Transactions">
               <TransactionsTable
                 rows={portfolio.transactions}

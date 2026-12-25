@@ -13,6 +13,13 @@ const UNKNOWN_REASONS: Record<
   no_price: "No market price in naira yet, so the stock cannot be valued.",
 };
 
+export type CoverUnknownReason = keyof typeof UNKNOWN_REASONS;
+
+/** Why cover cannot be worked out, in a sentence. */
+export function coverUnknownSentence(reason: CoverUnknownReason): string {
+  return UNKNOWN_REASONS[reason];
+}
+
 export function coverReading(cover: Cover): CoverReading {
   return cover.known
     ? cover

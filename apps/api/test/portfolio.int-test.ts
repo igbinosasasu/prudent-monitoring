@@ -594,3 +594,127 @@ describe("finishing a transaction", () => {
     expect((await status(detail.id))?.status).toBe("active");
   });
 });
+
+describe("charts and figures", () => {
+  interface Row {
+    id: string;
+    principalKobo: number;
+    outstandingPrincipalKobo: number;
+    dues: { outstandingKobo: number; repaidKobo: number }[];
+    stock: { known: boolean; reason?: string };
+  }
+  interface Portfolio {
+    transactions: Row[];
+    byCommodity: { commodity: string; outstandingKobo: number }[];
+    upcoming: { kind: string; title: string; transaction: { id: string } }[];
+  }
+
+  it("an investor's charts and exposure contain only its own money", async () => {
+    const detail = await newTransaction({
+      investors: ["Investor A", "Investor B"],
+    });
+    const response = await call("investorB", "get", "/portfolio");
+    expect(response.status).toBe(200);
+    const portfolio = response.body as Portfolio;
+    const row = portfolio.transactions.find((r) => r.id === detail.id);
+    // Investor B put in NGN 30m of the NGN 130m.
+    expect(row).toMatchObject({
+      principalKobo: 30 * MILLION,
+      outstandingPrincipalKobo: 30 * MILLION,
+      dues: [{ outstandingKobo: 30 * MILLION, repaidKobo: 0 }],
+    });
+    const own = portfolio.transactions.reduce(
+      (sum, r) => sum + r.outstandingPrincipalKobo,
+      0,
+    );
+    expect(
+      portfolio.byCommodity.reduce((sum, c) => sum + c.outstandingKobo, 0),
+    ).toBe(own);
+    const principalDates = portfolio.upcoming.filter(
+      (date) => date.kind === "principal" && date.transaction.id === detail.id,
+    );
+    expect(principalDates.map((date) => date.title)).toEqual(["Investor B"]);
+    const asInvestor = await call(
+      "investorB",
+      "get",
+      `/transactions/${detail.id}`,
+    );
+    expect(asInvestor.body.market.breakEven).toBeNull();
+  });
+
+  it("a deal with no price, no report or everything sold shows a reason, not zero", async () => {
+    const detail = await newTransaction();
+    const before = await call("analyst", "get", `/transactions/${detail.id}`);
+    expect(before.body.market.earnings).toEqual({
+      plan: { known: false, reason: "no_procurement_price" },
+      today: { known: false, reason: "no_procurement_price" },
+    });
+    expect(
+      before.body.market.coverUnderFalls.map(
+        (fall: { cover: unknown }) => fall.cover,
+      ),
+    ).toEqual(
+      [0, 1, 2].map(() => ({ known: false, reason: "no_published_report" })),
+    );
+    expect(before.body.visits).toEqual([]);
+
+    const report = await call(
+      "analyst",
+      "post",
+      `/transactions/${detail.id}/reports`,
+      {
+        title: "Everything sold",
+        visitedOn: "2026-12-20",
+        findings: "All 50 tonnes bought have been sold.",
+        procuredVolumeKg: 50_000,
+        soldVolumeKg: 50_000,
+        milestones: [],
+      },
+    );
+    const reportId = report.body.id;
+    for (const [who, action] of [
+      ["analyst", "submit"],
+      ["verifier", "verify"],
+      ["verifier", "publish"],
+    ] as const) {
+      const moved = await call(who, "post", `/reports/${reportId}/${action}`);
+      expect(moved.status, JSON.stringify(moved.body)).toBe(201);
+    }
+    const after = await call("analyst", "get", `/transactions/${detail.id}`);
+    expect(
+      after.body.market.coverUnderFalls.map(
+        (fall: { cover: unknown }) => fall.cover,
+      ),
+    ).toEqual([0, 1, 2].map(() => ({ known: false, reason: "all_sold" })));
+    expect(after.body.visits).toEqual([
+      {
+        reportId,
+        visitedOn: "2026-12-20",
+        procuredVolumeKg: 50_000,
+        soldVolumeKg: 50_000,
+      },
+    ]);
+    const portfolio = (await call("analyst", "get", "/portfolio"))
+      .body as Portfolio;
+    expect(
+      portfolio.transactions.find((row) => row.id === detail.id)?.stock,
+    ).toEqual({ known: false, reason: "all_sold" });
+  });
+
+  it("counts the open alerts each person may see", async () => {
+    const analyst = await call("analyst", "get", "/alerts/open-count");
+    const all = await call("analyst", "get", "/alerts");
+    expect(analyst.body).toEqual({
+      open: (all.body as { status: string }[]).filter(
+        (alert) => alert.status === "open",
+      ).length,
+    });
+    const investor = await call("investorB", "get", "/alerts/open-count");
+    const visible = await call("investorB", "get", "/alerts");
+    expect(investor.body.open).toBe(
+      (visible.body as { status: string }[]).filter(
+        (alert) => alert.status === "open",
+      ).length,
+    );
+  });
+});

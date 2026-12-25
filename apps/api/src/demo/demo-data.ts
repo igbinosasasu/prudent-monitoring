@@ -150,6 +150,17 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
       milestones: terms.milestones,
     });
 
+  // Written by the analyst and published by a verifier, as every visit is.
+  const publishedVisit = async (
+    transactionId: string,
+    visit: Parameters<typeof reports.create>[2],
+  ) => {
+    const report = await reports.create(analyst, transactionId, visit);
+    await reports.submit(analyst, report.id);
+    await reports.verify(verifier, report.id);
+    await reports.publish(verifier, report.id);
+  };
+
   // Alpha: 80 of 100 tonnes, so the shortfall rule raises the alert itself.
   const alpha = await create({
     investee: "Alpha Commodities",
@@ -167,6 +178,16 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
       { title: "First 50 tonnes in store", dueOn: day(-20) },
       { title: "All sesame sold to exporters", dueOn: day(150) },
     ],
+  });
+  // An earlier visit, so the charts over time have two points.
+  await publishedVisit(alpha.id, {
+    title: "First Kano buying visit",
+    visitedOn: day(-34),
+    findings:
+      "45 tonnes bought from six buying points and stored in the company warehouse. Bagging under way.",
+    procuredVolumeKg: 45_000,
+    soldVolumeKg: 0,
+    milestones: [],
   });
   const firstMilestone = alpha.milestones[0];
   if (!firstMilestone) throw new Error("Alpha has no milestones");
@@ -254,6 +275,15 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
       { title: "Grading equipment installed", dueOn: day(25) },
       { title: "All lithium sold to processors", dueOn: day(170) },
     ],
+  });
+  await publishedVisit(meridian.id, {
+    title: "First Nasarawa yard visit",
+    visitedOn: day(-36),
+    findings:
+      "30 tonnes delivered to the yard, all with weighbridge tickets. Grading equipment on order.",
+    procuredVolumeKg: 30_000,
+    soldVolumeKg: 0,
+    milestones: [],
   });
   const meridianReport = await reports.create(analyst, meridian.id, {
     title: "Nasarawa yard visit",

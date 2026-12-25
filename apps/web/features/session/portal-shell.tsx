@@ -24,7 +24,9 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useOpenAlertCount } from "@/features/risks/risks-queries";
 import { signOut } from "./auth-requests";
+import { CurrentUserProvider } from "./current-user";
 import { ROLE_LABELS, type CurrentUser, type Portal } from "./portals";
 
 type NavLink = {
@@ -126,6 +128,7 @@ export function PortalShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const openAlerts = useOpenAlertCount().data?.open ?? 0;
 
   return (
     <AppShell
@@ -139,12 +142,17 @@ export function PortalShell({
           icon={link.icon}
           label={link.label}
           current={isCurrent(link, pathname)}
+          count={
+            link.href === `/${portal}/alerts`
+              ? { value: openAlerts, words: `${openAlerts} open` }
+              : undefined
+          }
           render={<Link href={link.href} />}
         />
       ))}
       footer={<SessionFooter user={user} />}
     >
-      {children}
+      <CurrentUserProvider user={user}>{children}</CurrentUserProvider>
     </AppShell>
   );
 }

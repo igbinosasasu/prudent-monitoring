@@ -15,12 +15,14 @@ import {
   milestoneCompletedOn,
   milestoneState,
   outstandingPrincipal,
+  priceFallBps,
   procurementShortfallBps,
   recommendationState,
   riskBreaches,
   stockCover,
   unsoldVolumeKg,
-  type RiskAlertDetails,
+  visitHistory,
+  type RuleAlertDetails,
 } from "@prudent/domain";
 import type { AccessScope } from "../access/access-scope";
 import { PriceReader, priceUsed } from "../market/price-reader";
@@ -33,6 +35,8 @@ import type {
   AlertFigures,
   AlertView,
   Breach,
+  CloseRiskInput,
+  RaiseRiskInput,
   RecommendationInput,
   RiskPicture,
 } from "./risk.types";
@@ -49,8 +53,24 @@ export type Candidate = PublishedVersion;
 
 interface Assessment {
   picture: RiskPicture;
-  breaches: RiskAlertDetails[];
+  breaches: RuleAlertDetails[];
   currentVersionId: string | null;
+  /** Everything owed across every investor: risk is judged on the whole deal. */
+  outstandingKobo: number;
+  /** Procured and sold at each published visit, by visit date. */
+  visits: {
+    reportId: string;
+    visitedOn: string;
+    procuredVolumeKg: number;
+    soldVolumeKg: number;
+  }[];
+}
+
+/** Rules raise and resolve their own alerts; a manual risk is a person's. */
+function isRuleAlert(
+  alert: AlertRecord,
+): alert is AlertRecord & { details: RuleAlertDetails } {
+  return alert.details.kind !== "manual";
 }
 
 @Injectable()
@@ -146,6 +166,8 @@ export class RisksService {
     const breaches = riskBreaches({
       plannedVolumeKg: terms.plannedVolumeKg,
       thresholdBps: terms.shortfallThresholdBps,
+      procurementKoboPerTonne: terms.procurementPriceKoboPerTonne,
+      projectedSaleKoboPerTonne: terms.projectedSalePriceKoboPerTonne,
       report,
       price,
       outstandingPrincipalKobo: outstanding,
@@ -155,6 +177,13 @@ export class RisksService {
     return {
       currentVersionId: report?.versionId ?? null,
       breaches,
+      outstandingKobo: outstanding,
+      visits: visitHistory(published).map((version) => ({
+        reportId: version.reportId,
+        visitedOn: version.visitedOn,
+        procuredVolumeKg: version.procuredVolumeKg,
+        soldVolumeKg: version.soldVolumeKg,
+      })),
       picture: {
         figures: {
           currentReport: report && {
@@ -203,10 +232,9 @@ export class RisksService {
       transactionId,
     );
     const open = new Map(
-      (await this.risks.alerts(executor, transactionId, true)).map((alert) => [
-        breachKey(alert.details),
-        alert,
-      ]),
+      (await this.risks.alerts(executor, transactionId, true))
+        .filter(isRuleAlert)
+        .map((alert) => [breachKey(alert.details), alert]),
     );
     for (const details of breaches) {
       const changes = {
@@ -245,16 +273,16 @@ export class RisksService {
     }
   }
 
-  /** A completed transaction has nothing left to watch, so every open alert closes. */
+  /**
+   * A completed transaction has nothing left for the rules to watch, so their
+   * open alerts close. A manual risk stays until a verifier closes it.
+   */
   async resolveAll(
     executor: DatabaseExecutor,
     transactionId: string,
   ): Promise<void> {
-    for (const alert of await this.risks.alerts(
-      executor,
-      transactionId,
-      true,
-    )) {
+    const open = await this.risks.alerts(executor, transactionId, true);
+    for (const alert of open.filter(isRuleAlert)) {
       await this.risks.resolve(executor, alert.id);
       await this.audit.record(executor, {
         actorId: null,
@@ -284,6 +312,115 @@ export class RisksService {
   async visibleAlerts(scope: AccessScope): Promise<AlertView[]> {
     const { db } = this.connection;
     return this.views(db, scope, await this.risks.visibleAlerts(db, scope));
+  }
+
+  /** Open alerts on the transactions the person may see. */
+  openCount(scope: AccessScope): Promise<number> {
+    return this.risks.openCount(this.connection.db, scope);
+  }
+
+  /**
+   * A risk no rule can see, such as a leaking warehouse. It must come from a
+   * published report, so nothing unverified reaches an investor.
+   */
+  raise(
+    scope: PrudentScope,
+    transactionId: string,
+    input: RaiseRiskInput,
+  ): Promise<AlertView> {
+    return this.connection.db.transaction(async (executor) => {
+      const status = await this.risks.transactionStatus(
+        executor,
+        transactionId,
+      );
+      if (status === null)
+        throw new NotFoundException("Transaction not found.");
+      if (status === "completed") throw new ConflictException(COMPLETED);
+      const reportVersionId = await this.risks.publishedVersionOf(
+        executor,
+        transactionId,
+        input.reportId,
+      );
+      if (reportVersionId === null) {
+        throw new InvalidFieldsException([
+          {
+            path: "reportId",
+            message:
+              "Choose a published report on this transaction: a risk must come from verified findings.",
+          },
+        ]);
+      }
+      const title = input.title.trim();
+      const finding = input.finding.trim();
+      const id = await this.risks.raise(executor, {
+        transactionId,
+        severity: input.severity,
+        reportVersionId,
+        raisedBy: scope.userId,
+        title,
+        finding,
+      });
+      await this.audit.record(executor, {
+        actorId: scope.userId,
+        action: "risk_alert.raised",
+        entityType: "risk_alert",
+        entityId: id,
+        transactionId,
+        details: {
+          title,
+          finding,
+          severity: input.severity,
+          reportId: input.reportId,
+        },
+      });
+      return this.viewOf(executor, scope, id);
+    });
+  }
+
+  /** Only a verifier closes a manual risk, and says why. */
+  close(
+    scope: PrudentScope,
+    alertId: string,
+    input: CloseRiskInput,
+  ): Promise<AlertView> {
+    return this.connection.db.transaction(async (executor) => {
+      const alert = await this.risks.visibleAlert(executor, scope, alertId);
+      if (!alert) throw new NotFoundException(ALERT_NOT_FOUND);
+      if (alert.manual === null) {
+        throw new ConflictException(
+          "A rule raised this alert, so it resolves by itself once the rule no longer fires.",
+        );
+      }
+      if (alert.status !== "open") {
+        throw new ConflictException("This risk is already closed.");
+      }
+      const note = input.note.trim();
+      await this.risks.close(executor, alertId, {
+        closedBy: scope.userId,
+        closeNote: note,
+      });
+      await this.audit.record(executor, {
+        actorId: scope.userId,
+        action: "risk_alert.closed",
+        entityType: "risk_alert",
+        entityId: alertId,
+        transactionId: alert.transaction.id,
+        details: { note },
+      });
+      return this.viewOf(executor, scope, alertId);
+    });
+  }
+
+  private async viewOf(
+    executor: DatabaseExecutor,
+    scope: PrudentScope,
+    alertId: string,
+  ): Promise<AlertView> {
+    const alert = await this.risks.visibleAlert(executor, scope, alertId);
+    if (!alert) throw new Error("Alert missing after a change");
+    const [view] = await this.views(executor, scope, [alert]);
+    if (!view) throw new Error("Alert view missing");
+    return view;
   }
 
   addRecommendation(
@@ -391,7 +528,23 @@ export class RisksService {
       openedAt: record.openedAt.toISOString(),
       resolvedAt: record.resolvedAt?.toISOString() ?? null,
       reportVersion: record.reportVersion,
-      ...breach(record.details, scope.party !== "investor", record.severity),
+      raisedBy: record.manual
+        ? { kind: "prudent" as const, name: record.manual.raisedBy }
+        : { kind: "rule" as const },
+      closing:
+        record.manual?.closedBy && record.manual.closeNote
+          ? { by: record.manual.closedBy, note: record.manual.closeNote }
+          : null,
+      severity: record.severity,
+      figures: record.manual
+        ? {
+            kind: "manual" as const,
+            title: record.manual.title,
+            finding: record.manual.finding,
+          }
+        : isRuleAlert(record)
+          ? figuresOf(record.details, scope.party !== "investor")
+          : manualWithoutFinding(record.id),
       recommendations: actions
         .filter((action) => action.alertId === record.id)
         .map((action) => ({
@@ -412,16 +565,21 @@ export class RisksService {
   }
 }
 
-function breach(
-  details: RiskAlertDetails,
-  showOutstanding: boolean,
-  severity = alertSeverity(details),
-): Breach {
-  return { severity, figures: figuresOf(details, showOutstanding) };
+function breach(details: RuleAlertDetails, showOutstanding: boolean): Breach {
+  return {
+    severity: alertSeverity(details),
+    figures: figuresOf(details, showOutstanding),
+  };
+}
+
+// The database requires a manual risk's finding, so this means a row was
+// changed outside the application.
+function manualWithoutFinding(id: string): never {
+  throw new Error(`Manual risk ${id} has no finding`);
 }
 
 function figuresOf(
-  details: RiskAlertDetails,
+  details: RuleAlertDetails,
   showOutstanding: boolean,
 ): AlertFigures {
   switch (details.kind) {
@@ -449,5 +607,13 @@ function figuresOf(
     }
     case "milestone_overdue":
       return details;
+    case "price_below_plan":
+      return {
+        ...details,
+        belowPlanBps: priceFallBps(
+          details.price.koboPerTonne,
+          details.projectedSaleKoboPerTonne,
+        ),
+      };
   }
 }
