@@ -1,14 +1,62 @@
 # Deployment
 
-The API and PostgreSQL run on Railway, the web app on Vercel and evidence files
-in Cloudflare R2. Railway and Vercel deploy from `main`.
-The web app forwards `/api/*` to the API, so the browser only ever talks to the
-Vercel domain and session cookies stay first-party.
+The web app runs on Vercel, the API and PostgreSQL on Railway, and evidence
+files in Cloudflare R2. Vercel and Railway deploy from `main`. The web app
+forwards `/api/*` to the API, so the browser only ever talks to the Vercel
+domain and session cookies stay first-party.
 
 Neither host needs to start the API or generate code during a build. The
-generated client is committed.
+generated client is committed. Both use Node 24, from `engines` in
+`package.json` (`24.x`) and `.nvmrc`, the version everything is built and
+tested on.
 
-## Railway: API
+The order is: the web app on Vercel with a placeholder API address, which
+gives the web address the API needs; then R2, PostgreSQL and the API on
+Railway; then the real API address in Vercel and a redeploy.
+
+## Vercel: web
+
+1. **Add New, Project**, and import this repository. Project name
+   `prudent-monitoring`.
+2. **Root Directory**: `apps/web`. Keep "Include files outside the root
+   directory in the Build Step" on, so the workspace packages resolve.
+3. Framework Preset **Next.js**. Leave the install command and output at their
+   defaults. Turn on the override for **Build Command** and set it to
+   `cd ../.. && pnpm turbo build --filter=@prudent/web`. The command runs in
+   `apps/web`, so it moves to the workspace root first; the web app imports
+   `@prudent/domain`, which ships compiled JavaScript, so Turbo must build it
+   before `next build` runs.
+4. **Environment Variables**, for Production and Preview:
+
+   | Name                           | Value, and where it comes from                                                                     |
+   | ------------------------------ | -------------------------------------------------------------------------------------------------- |
+   | `API_URL`                      | First `https://api-not-connected.invalid`; later the Railway domain, `https://`, no trailing slash |
+   | `ENABLE_EXPERIMENTAL_COREPACK` | `1`, so Vercel installs the pnpm version pinned in `packageManager`                                |
+
+   No secret goes into Vercel.
+
+5. **Deploy**. The build ends with Ready, and its log names Node 24. Until the
+   API exists the site shows an error page; that is expected. A Vercel login
+   page is not: turn off Deployment Protection for production, or reviewers
+   are locked out.
+6. **Settings, Git**: Production Branch `main`.
+
+Next resolves the rewrite during the build, so a change to `API_URL` needs a
+redeploy. A Vercel build with no `API_URL` at all stops with an error that says
+so; the placeholder address ends in `.invalid`, a name that can never resolve,
+so nothing is sent anywhere while it is in place.
+
+## Cloudflare R2: evidence
+
+1. **R2, Create bucket**: `prudent-evidence`. Leave public access off and do
+   not connect a public domain or the `r2.dev` address: evidence is served only
+   through the API, which checks who may see it.
+2. **R2, Manage API tokens, Create API token**: permission **Object Read &
+   Write**, limited to `prudent-evidence`. Copy the access key ID and secret
+   into the Railway variables above; the secret is shown once.
+3. The account ID for `STORAGE_ENDPOINT` is on the R2 overview page.
+
+## Railway: PostgreSQL and API
 
 Railway builds with Railpack. There is no `railway.json`; everything below is
 set in the dashboard.
@@ -67,11 +115,15 @@ set in the dashboard.
    Secure because that address is https.
 
    `CLIENT_IP_HEADER` names the header that holds the visitor's address, which
-   the sign-in limit (10 a minute per address) counts by. Requests reach
-   Railway through Vercel, so the connecting address and `x-forwarded-for` may
-   be Vercel's, which would put every visitor in one shared limit. Vercel puts
-   the visitor's address in `x-vercel-forwarded-for`. If the header is missing,
-   Better Auth also falls back to one shared limit.
+   the sign-in limit (10 a minute per address) counts by. If it is missing,
+   Better Auth falls back to one limit shared by every visitor. Vercel
+   documents `x-real-ip` and `x-forwarded-for` as carrying the visitor's
+   address to an external rewrite, but Railway's edge overwrites both with the
+   address that connected to it, which is Vercel's. Vercel also sets
+   `x-vercel-forwarded-for`, but it is not in Vercel's list of headers sent to
+   external rewrites. So `x-vercel-forwarded-for` is the setting to try, and
+   it is unproven until the live test shows two visitors getting separate
+   limits.
 
    Known limitation: someone who calls the Railway address directly, not
    through Vercel, can send any `x-vercel-forwarded-for` they like and so get
@@ -82,8 +134,8 @@ set in the dashboard.
    migrate script and the API read these variables directly and stop with the
    names of any that are missing.
 
-9. **Settings, Networking**: Generate Domain. This address is `API_URL` for
-   Vercel.
+9. **Settings, Networking**: Generate Domain. This address replaces the
+   placeholder `API_URL` in Vercel (see "Connecting the web app to the API").
 10. **Load the demo data**, once after the first deploy and again whenever the
     reviewer should start clean. `demo:reset` deletes every row, empties
     `evidence/` in the bucket, seeds the eight demo people and builds the
@@ -104,34 +156,13 @@ pre-deploy migration has a database to reach.
 Railpack takes the pnpm version from `packageManager` in the root
 `package.json`.
 
-## Cloudflare R2: evidence
+## Connecting the web app to the API
 
-1. **R2, Create bucket**: `prudent-evidence`. Leave public access off and do
-   not connect a public domain or the `r2.dev` address: evidence is served only
-   through the API, which checks who may see it.
-2. **R2, Manage API tokens, Create API token**: permission **Object Read &
-   Write**, limited to `prudent-evidence`. Copy the access key ID and secret
-   into the Railway variables above; the secret is shown once.
-3. The account ID for `STORAGE_ENDPOINT` is on the R2 overview page.
-
-## Vercel: web
-
-1. **Add New, Project**, and import this repository.
-2. **Root Directory**: `apps/web`. Keep "Include files outside the root
-   directory in the Build Step" on, so the workspace packages resolve.
-3. Framework Preset **Next.js**. Leave the install command at its default and
-   set the Build Command to `pnpm turbo build --filter=@prudent/web`. The web
-   app imports `@prudent/domain`, which ships compiled JavaScript, so Turbo
-   must build it before `next build` runs.
-4. **Settings, Git**: Production Branch `main`.
-5. **Settings, Environment Variables**, for Production and Preview:
-   | Name      | Value                                                    |
-   | --------- | -------------------------------------------------------- |
-   | `API_URL` | The Railway domain with `https://` and no trailing slash |
-
-Next resolves the rewrite during the build, so `API_URL` must be set before
-deploying, and changing it needs a redeploy. A Vercel build without it stops
-with an error that says so.
+1. In Vercel, **Settings, Environment Variables**: replace `API_URL` with the
+   Railway domain from step 9 above.
+2. **Deployments**, the latest one, **Redeploy**, so the rewrite is rebuilt
+   with the real address.
+3. In Railway, make sure `WEB_ORIGIN` is the Vercel production address.
 
 ## Checking a deployment
 

@@ -152,8 +152,11 @@ some of them after they were built.
 - Recommendations can be completed but not edited or deleted; a recorded price
   cannot be edited, only followed by a newer one.
 - The sign-in limit is kept in memory per instance. It counts by the address
-  Vercel passes in `x-vercel-forwarded-for`; someone calling the Railway
-  address directly can fake that header and get a fresh limit for each value.
+  in `x-vercel-forwarded-for`, because Railway's edge overwrites the usual
+  `x-forwarded-for` and `x-real-ip`. Vercel does not list that header among
+  those it sends to an external rewrite, so it is unproven until the live
+  test. Someone calling the Railway address directly can fake it and get a
+  fresh limit for each value.
 - IMF data may not be reused commercially without permission.
 - "Raise a risk" lists reports whose newest version is published. A report
   with an amendment in progress drops out of the list until it is published

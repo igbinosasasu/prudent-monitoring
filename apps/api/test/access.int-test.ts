@@ -315,6 +315,41 @@ describe("transactions", () => {
   });
 });
 
+describe("caching", () => {
+  // Vercel may cache a reply from behind its rewrite if the reply allows it.
+  it("marks every reply private and not to be stored", async () => {
+    const signedIn = await request(server)
+      .post("/api/auth/sign-in/email")
+      .set("origin", WEB_ORIGIN)
+      .set("x-forwarded-for", uniqueAddress())
+      .send({ email: "analyst@prudent.example", password: TEST_PASSWORD });
+    const cookie = await signIn(server, "analyst@prudent.example");
+    const replies = {
+      "sign-in": signedIn,
+      "signed-in": await request(server)
+        .get("/api/transactions")
+        .set("cookie", cookie),
+      "401": await request(server).get("/api/transactions"),
+      "404": await request(server)
+        .get("/api/transactions/00000000-0000-4000-8000-000000000000")
+        .set("cookie", cookie),
+    };
+    expect(
+      Object.fromEntries(
+        Object.entries(replies).map(([name, reply]) => [
+          name,
+          [reply.status, reply.headers["cache-control"]],
+        ]),
+      ),
+    ).toEqual({
+      "sign-in": [200, "private, no-store"],
+      "signed-in": [200, "private, no-store"],
+      "401": [401, "private, no-store"],
+      "404": [404, "private, no-store"],
+    });
+  });
+});
+
 describe("errors", () => {
   it("refuses a body over the limit with 413 and the usual shape", async () => {
     const cookie = await signIn(server, "analyst@prudent.example");
