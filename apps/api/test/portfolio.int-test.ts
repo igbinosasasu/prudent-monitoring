@@ -325,6 +325,20 @@ describe("what an investee may do", () => {
   });
 });
 
+describe("the activity trail", () => {
+  it("pages without repeating an event, and counts every match", async () => {
+    const first = await call("analyst", "get", "/activity?limit=3");
+    const second = await call("analyst", "get", "/activity?limit=3&offset=3");
+    expect(first.status).toBe(200);
+    expect(first.body.entries).toHaveLength(3);
+    expect(second.body.total).toBe(first.body.total);
+    const ids = [...first.body.entries, ...second.body.entries].map(
+      (entry: { id: string }) => entry.id,
+    );
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
 describe("risks over time", () => {
   it("opens an alert for an overdue milestone, and a published completion resolves it", async () => {
     const detail = await newTransaction({ firstDueOn: "2026-12-01" });

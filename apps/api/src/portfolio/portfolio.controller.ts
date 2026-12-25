@@ -8,7 +8,7 @@ import {
 import { Roles, Scope } from "../access/access.decorators";
 import type {
   AccessEntry,
-  ActivityEntry,
+  ActivityPage,
   ActivityQuery,
   Portfolio,
 } from "./portfolio.types";
@@ -26,7 +26,7 @@ export class PortfolioController {
 
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Get("activity")
-  activity(@TypedQuery() query: ActivityQuery): Promise<ActivityEntry[]> {
+  activity(@TypedQuery() query: ActivityQuery): Promise<ActivityPage> {
     return this.portfolio.activity(query);
   }
 

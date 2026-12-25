@@ -8,36 +8,16 @@ import {
   createContext,
   useContext,
   useState,
-  useSyncExternalStore,
   type ComponentProps,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
+import { SIDEBAR_COOKIE } from "../lib/sidebar";
 import { cn } from "../lib/utils";
 
-const STORAGE_KEY = "prudent.sidebar-collapsed";
-const STORAGE_EVENT = "prudent-sidebar";
-
-// The choice is kept per browser. Read through useSyncExternalStore so the
-// server renders the sidebar open and the browser corrects it without a
-// hydration mismatch.
-function subscribe(onChange: () => void) {
-  window.addEventListener(STORAGE_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(STORAGE_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
-}
-
-function storedCollapsed() {
-  return window.localStorage.getItem(STORAGE_KEY) === "true";
-}
-
-function setStoredCollapsed(collapsed: boolean) {
-  window.localStorage.setItem(STORAGE_KEY, String(collapsed));
-  window.dispatchEvent(new Event(STORAGE_EVENT));
+function storeCollapsed(collapsed: boolean) {
+  document.cookie = `${SIDEBAR_COOKIE}=${collapsed ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
 }
 
 const SidebarCollapsedContext = createContext(false);
@@ -48,27 +28,33 @@ export function useSidebarCollapsed(): boolean {
 }
 
 type AppShellProps = {
+  /** The full logo with the product name. */
+  logo: ReactNode;
+  /** The logo alone, shown while the sidebar is collapsed. */
+  mark: ReactNode;
   productName: string;
-  /** Shown in place of the name while the sidebar is collapsed. */
-  productMark: string;
+  /** From the cookie, so the server renders the sidebar as it was left. */
+  initialCollapsed: boolean;
   navigation: ReactNode;
   footer: ReactNode;
   children: ReactNode;
 };
 
 export function AppShell({
+  logo,
+  mark,
   productName,
-  productMark,
+  initialCollapsed,
   navigation,
   footer,
   children,
 }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const collapsed = useSyncExternalStore(
-    subscribe,
-    storedCollapsed,
-    () => false,
-  );
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  function toggleCollapsed() {
+    storeCollapsed(!collapsed);
+    setCollapsed(!collapsed);
+  }
 
   // The drawer stays open across a same-page link, so any link inside it closes it.
   function closeOnLink(event: MouseEvent) {
@@ -85,69 +71,68 @@ export function AppShell({
           collapsed ? "lg:grid-cols-[5rem_1fr]" : "lg:grid-cols-[15rem_1fr]",
         )}
       >
-        <aside className="group/sidebar sticky top-0 hidden h-dvh flex-col lg:flex">
+        <aside className="group/sidebar sticky top-0 z-20 hidden h-dvh flex-col border-r bg-card shadow-card lg:flex">
           <SidebarCollapsedContext.Provider value={collapsed}>
             <SidebarContent
-              productName={collapsed ? productMark : productName}
+              logo={collapsed ? mark : logo}
               productLabel={productName}
               footer={footer}
             >
               {navigation}
             </SidebarContent>
           </SidebarCollapsedContext.Provider>
-          <CollapseEdge
-            collapsed={collapsed}
-            onToggle={() => setStoredCollapsed(!collapsed)}
-          />
+          <CollapseEdge collapsed={collapsed} onToggle={toggleCollapsed} />
         </aside>
 
-        <Drawer.Root
-          swipeDirection="left"
-          open={drawerOpen}
-          onOpenChange={setDrawerOpen}
-        >
-          <div className="flex min-w-0 flex-col">
-            <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background px-2 lg:hidden">
+        <div className="flex min-w-0 flex-col">
+          {/* The drawer's root holds only the phone header and the drawer.
+              Wrapped around the page, it would make every dialog in the page
+              a nested one, and Base UI draws no backdrop for those. */}
+          <Drawer.Root
+            swipeDirection="left"
+            open={drawerOpen}
+            onOpenChange={setDrawerOpen}
+          >
+            <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-card px-2 lg:hidden">
               <Drawer.Trigger
                 aria-label="Open navigation"
                 className="inline-flex size-10 items-center justify-center rounded-full hover:bg-secondary pointer-coarse:size-11"
               >
                 <Menu aria-hidden className="size-5" />
               </Drawer.Trigger>
-              <span className="text-section-title">{productName}</span>
+              {logo}
             </header>
-            <main className="mx-auto w-full max-w-content px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-              {children}
-            </main>
-          </div>
-
-          <Drawer.Portal>
-            <Drawer.Backdrop className="fixed inset-0 z-40 bg-scrim transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 lg:hidden" />
-            <Drawer.Viewport className="lg:hidden">
-              <Drawer.Popup className="fixed inset-y-0 left-0 z-50 flex w-64 translate-x-(--drawer-swipe-movement-x) flex-col rounded-r-card bg-background shadow-raised transition-transform duration-200 ease-out data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:duration-0">
-                <Drawer.Content
-                  className="flex h-full flex-col"
-                  onClick={closeOnLink}
-                >
-                  <Drawer.Title className="sr-only">Navigation</Drawer.Title>
-                  <Drawer.Close
-                    aria-label="Close navigation"
-                    className="absolute top-2 right-2 inline-flex size-10 items-center justify-center rounded-full hover:bg-secondary pointer-coarse:size-11"
+            <Drawer.Portal>
+              <Drawer.Backdrop className="fixed inset-0 z-40 bg-scrim backdrop-blur-sm transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0 lg:hidden" />
+              <Drawer.Viewport className="lg:hidden">
+                <Drawer.Popup className="fixed inset-y-0 left-0 z-50 flex w-72 translate-x-(--drawer-swipe-movement-x) flex-col rounded-r-card bg-card shadow-raised transition-transform duration-200 ease-out data-ending-style:-translate-x-full data-starting-style:-translate-x-full data-swiping:duration-0">
+                  <Drawer.Content
+                    className="flex h-full flex-col"
+                    onClick={closeOnLink}
                   >
-                    <X aria-hidden className="size-5" />
-                  </Drawer.Close>
-                  <SidebarContent
-                    productName={productName}
-                    productLabel={productName}
-                    footer={footer}
-                  >
-                    {navigation}
-                  </SidebarContent>
-                </Drawer.Content>
-              </Drawer.Popup>
-            </Drawer.Viewport>
-          </Drawer.Portal>
-        </Drawer.Root>
+                    <Drawer.Title className="sr-only">Navigation</Drawer.Title>
+                    <Drawer.Close
+                      aria-label="Close navigation"
+                      className="absolute top-2 right-2 inline-flex size-10 items-center justify-center rounded-full hover:bg-secondary pointer-coarse:size-11"
+                    >
+                      <X aria-hidden className="size-5" />
+                    </Drawer.Close>
+                    <SidebarContent
+                      logo={logo}
+                      productLabel={productName}
+                      footer={footer}
+                    >
+                      {navigation}
+                    </SidebarContent>
+                  </Drawer.Content>
+                </Drawer.Popup>
+              </Drawer.Viewport>
+            </Drawer.Portal>
+          </Drawer.Root>
+          <main className="mx-auto w-full max-w-content px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+            {children}
+          </main>
+        </div>
       </div>
     </Tooltip.Provider>
   );
@@ -195,12 +180,12 @@ function CollapseEdge({
 }
 
 function SidebarContent({
-  productName,
+  logo,
   productLabel,
   footer,
   children,
 }: {
-  productName: string;
+  logo: ReactNode;
   productLabel: string;
   footer: ReactNode;
   children: ReactNode;
@@ -211,11 +196,11 @@ function SidebarContent({
       <div
         aria-label={productLabel}
         className={cn(
-          "flex h-16 shrink-0 items-center text-section-title",
-          collapsed ? "justify-center" : "px-6",
+          "flex h-16 shrink-0 items-center",
+          collapsed ? "justify-center" : "px-5",
         )}
       >
-        {productName}
+        {logo}
       </div>
       <nav
         aria-label="Main"
@@ -253,7 +238,7 @@ export function Hint({
       <Tooltip.Trigger render={children} />
       <Tooltip.Portal>
         <Tooltip.Positioner side={side} sideOffset={10}>
-          <Tooltip.Popup className="rounded-full bg-primary px-3 py-1.5 text-caption text-primary-foreground shadow-raised">
+          <Tooltip.Popup className="rounded-full bg-foreground px-3 py-1.5 text-caption text-background shadow-raised">
             {label}
           </Tooltip.Popup>
         </Tooltip.Positioner>
@@ -291,7 +276,7 @@ export function NavItem({
       className: cn(
         "flex h-10 items-center gap-3 rounded-full text-label text-muted-foreground transition-colors duration-150 hover:bg-secondary hover:text-foreground pointer-coarse:h-11 [&_svg]:size-[18px] [&_svg]:shrink-0",
         collapsed ? "w-10 justify-center" : "px-3",
-        current && "bg-thumb text-foreground shadow-card hover:bg-thumb",
+        current && "bg-brand-muted text-brand hover:bg-brand-muted",
         className,
       ),
       children: (

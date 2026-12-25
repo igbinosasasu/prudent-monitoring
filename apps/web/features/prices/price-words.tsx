@@ -53,7 +53,7 @@ export function RateAttribution() {
       href="https://www.exchangerate-api.com"
       target="_blank"
       rel="noreferrer"
-      className="text-caption text-brand underline-offset-4 hover:underline"
+      className="-my-2.5 py-2.5 text-caption text-brand underline-offset-4 hover:underline"
     >
       Rates By Exchange Rate API
     </a>

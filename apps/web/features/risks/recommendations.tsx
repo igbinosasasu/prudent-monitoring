@@ -3,12 +3,10 @@
 import { lagosToday } from "@prudent/domain";
 import { Badge, type BadgeVariant } from "@prudent/ui/components/badge";
 import { Button } from "@prudent/ui/components/button";
-import { SidePanel } from "@prudent/ui/components/side-panel";
-import {
-  SelectField,
-  TextAreaField,
-  TextField,
-} from "@prudent/ui/components/text-field";
+import { DateField } from "@prudent/ui/components/date-field";
+import { Modal } from "@prudent/ui/components/modal";
+import { SelectField } from "@prudent/ui/components/select";
+import { TextAreaField } from "@prudent/ui/components/text-field";
 import { formatDate } from "@prudent/ui/lib/format";
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
@@ -192,7 +190,7 @@ function AddRecommendationPanel({
   }
 
   return (
-    <SidePanel
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
       title="Add a recommendation"
@@ -241,18 +239,17 @@ function AddRecommendationPanel({
           }))}
           value={responsibleParty}
           error={errors.responsibleParty}
-          onChange={(event) => setResponsibleParty(event.target.value)}
+          onValueChange={(value) => setResponsibleParty(value)}
         />
-        <TextField
+        <DateField
           label="Due"
-          type="date"
           min={lagosToday(new Date())}
           value={dueOn}
           error={errors.dueOn}
-          onChange={(event) => setDueOn(event.target.value)}
+          onChange={(value) => setDueOn(value)}
         />
       </form>
-    </SidePanel>
+    </Modal>
   );
 }
 

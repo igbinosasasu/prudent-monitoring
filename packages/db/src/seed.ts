@@ -71,7 +71,9 @@ const commoditySeeds: (typeof commodities.$inferInsert)[] = [
     name: "Soybeans",
     priceSource: "imf",
     externalId: "G001.PSOYB.USD.M",
-    staleAfterDays: 45,
+    // The IMF publishes about two weeks after a month ends, and the figure is
+    // dated at month end, so a current price is often over 45 days old.
+    staleAfterDays: 60,
   },
   {
     slug: "lithium",

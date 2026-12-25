@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .next/
+.next-e2e/
 .turbo/
 coverage/
 .vercel/
@@ -15,3 +16,7 @@ apps/web/next-env.d.ts
 .DS_Store
 # Evidence kept by the local storage driver
 apps/api/storage/
+# End-to-end run output
+apps/e2e/.e2e-storage/
+apps/e2e/test-results/
+apps/e2e/playwright-report/

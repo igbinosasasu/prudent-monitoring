@@ -6,7 +6,7 @@ import { DataTable } from "@prudent/ui/components/data-table";
 import { EmptyState } from "@prudent/ui/components/empty-state";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { PageHeader } from "@prudent/ui/components/page-header";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import { TableSkeleton } from "@prudent/ui/components/skeleton";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { OrganisationPanel } from "./organisation-panel";
@@ -62,18 +62,12 @@ export function OrganisationsPage({ kind }: { kind: OrganisationKind }) {
       />
 
       {organisations.isPending ? (
-        <Card>
-          <div className="flex flex-col gap-4" aria-busy="true">
-            {[0, 1, 2].map((row) => (
-              <Skeleton key={row} className="h-8 w-full rounded-inner" />
-            ))}
-          </div>
-        </Card>
+        <TableSkeleton columns={4} />
       ) : organisations.isError ? (
         <Card>
           <ErrorState
             title={`${copy.title} could not be loaded`}
-            description="The connection to Prudent failed. Check your connection, then try again."
+            description="The connection to Prudent Monitoring failed. Check your connection, then try again."
             action={
               <Button
                 variant="secondary"
@@ -100,6 +94,7 @@ export function OrganisationsPage({ kind }: { kind: OrganisationKind }) {
         <DataTable
           caption={copy.title}
           rows={organisations.data}
+          pageSize={10}
           getRowKey={(row) => row.id}
           columns={[
             {

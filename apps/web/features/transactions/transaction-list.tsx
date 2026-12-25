@@ -6,7 +6,7 @@ import { DataTable } from "@prudent/ui/components/data-table";
 import { EmptyState } from "@prudent/ui/components/empty-state";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import { Skeleton, TableSkeleton } from "@prudent/ui/components/skeleton";
 import Link from "next/link";
 import type { Portal } from "@/features/session/portals";
 import {
@@ -48,13 +48,7 @@ export function TransactionList({ portal }: { portal: Portal }) {
           <Skeleton className="h-10 w-56 rounded-inner" />
           <Skeleton className="h-5 w-72 rounded-inner" />
         </div>
-        <Card>
-          <div className="flex flex-col gap-4">
-            {[0, 1, 2].map((row) => (
-              <Skeleton key={row} className="h-8 w-full rounded-inner" />
-            ))}
-          </div>
-        </Card>
+        <TableSkeleton columns={5} />
       </div>
     );
   }
@@ -64,7 +58,7 @@ export function TransactionList({ portal }: { portal: Portal }) {
       <Card>
         <ErrorState
           title="Transactions could not be loaded"
-          description="The connection to Prudent failed. Check your connection, then try again."
+          description="The connection to Prudent Monitoring failed. Check your connection, then try again."
           action={
             <Button variant="secondary" onClick={() => transactions.refetch()}>
               Try again
@@ -115,6 +109,7 @@ export function TransactionList({ portal }: { portal: Portal }) {
       <DataTable
         caption="Transactions"
         rows={rows}
+        pageSize={10}
         getRowKey={(row) => row.id}
         getRowLink={(row) => (
           <Link href={`/${portal}/transactions/${row.id}`} />

@@ -1,15 +1,20 @@
 "use client";
 
-import { nairaToKobo, percentToBps, tonnesToKg } from "@prudent/domain";
+import {
+  bpsToPercent,
+  kgToTonnes,
+  koboToNaira,
+  nairaToKobo,
+  percentToBps,
+  tonnesToKg,
+} from "@prudent/domain";
 import { Button } from "@prudent/ui/components/button";
+import { DateField } from "@prudent/ui/components/date-field";
 import { Card } from "@prudent/ui/components/card";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { Skeleton } from "@prudent/ui/components/skeleton";
-import {
-  SelectField,
-  TextAreaField,
-  TextField,
-} from "@prudent/ui/components/text-field";
+import { SelectField } from "@prudent/ui/components/select";
+import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
 import { Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -20,7 +25,9 @@ import { useFocusFirstError } from "@/features/forms/use-focus-first-error";
 import { useOrganisations } from "@/features/organisations/organisations-queries";
 import {
   useCreateTransaction,
+  useUpdateTransaction,
   type CreateTransactionInput,
+  type TransactionDetail,
 } from "./transactions-queries";
 
 // Everything is held as typed text until submit, so a value the person typed
@@ -34,7 +41,8 @@ type InvestorRow = {
   contractEndsOn: string;
 };
 
-type MilestoneRow = { key: number; title: string; dueOn: string };
+/** `id` is set on a milestone that already exists, so editing keeps it. */
+type MilestoneRow = { key: number; id?: string; title: string; dueOn: string };
 
 type Draft = {
   investeeId: string;
@@ -166,27 +174,84 @@ function readDraft(draft: Draft): {
   return { input: Object.keys(errors).length === 0 ? input : null, errors };
 }
 
-export function TransactionForm() {
+const EMPTY_DRAFT = (): Draft => ({
+  investeeId: "",
+  commodityId: "",
+  title: "",
+  activity: "",
+  location: "",
+  plannedTonnes: "",
+  startsOn: "",
+  endsOn: "",
+  procurementPrice: "",
+  salePrice: "",
+  thresholdPercent: "10",
+  investors: [newInvestor()],
+  milestones: [newMilestone()],
+});
+
+/** The stored terms as the text a person would have typed. */
+function draftFrom(existing: TransactionDetail): Draft {
+  return {
+    investeeId: existing.investee.id,
+    commodityId: existing.commodity.id,
+    title: existing.title,
+    activity: existing.activity,
+    location: existing.location,
+    plannedTonnes: kgToTonnes(existing.plannedVolumeKg),
+    startsOn: existing.startsOn,
+    endsOn: existing.endsOn,
+    procurementPrice:
+      existing.procurementPriceKoboPerTonne === null
+        ? ""
+        : koboToNaira(existing.procurementPriceKoboPerTonne),
+    salePrice:
+      existing.projectedSalePriceKoboPerTonne === null
+        ? ""
+        : koboToNaira(existing.projectedSalePriceKoboPerTonne),
+    thresholdPercent: bpsToPercent(existing.shortfallThresholdBps),
+    investors: existing.investments.map((investment) => ({
+      key: nextRowKey++,
+      investorId: investment.investor.id,
+      principal: koboToNaira(investment.principalKobo),
+      principalDueOn: investment.principalDueOn,
+      contractStartsOn: investment.contractStartsOn,
+      contractEndsOn: investment.contractEndsOn,
+    })),
+    milestones: existing.milestones.map((milestone) => ({
+      key: nextRowKey++,
+      id: milestone.id,
+      title: milestone.title,
+      dueOn: milestone.dueOn,
+    })),
+  };
+}
+
+// Kept apart from readDraft's return so the milestone ids, which only an edit
+// sends, never reach the create route.
+function milestoneChanges(draft: Draft) {
+  return draft.milestones.map((row) => ({
+    ...(row.id ? { id: row.id } : {}),
+    title: row.title.trim(),
+    dueOn: row.dueOn.trim(),
+  }));
+}
+
+/** Creates a transaction, or with `existing` changes its terms. */
+export function TransactionForm({
+  existing,
+}: {
+  existing?: TransactionDetail;
+}) {
   const router = useRouter();
   const investees = useOrganisations("investee");
   const investors = useOrganisations("investor");
   const commodities = useCommodities();
   const create = useCreateTransaction();
-  const [draft, setDraft] = useState<Draft>({
-    investeeId: "",
-    commodityId: "",
-    title: "",
-    activity: "",
-    location: "",
-    plannedTonnes: "",
-    startsOn: "",
-    endsOn: "",
-    procurementPrice: "",
-    salePrice: "",
-    thresholdPercent: "10",
-    investors: [newInvestor()],
-    milestones: [newMilestone()],
-  });
+  const change = useUpdateTransaction(existing?.id ?? "");
+  const [draft, setDraft] = useState<Draft>(() =>
+    existing ? draftFrom(existing) : EMPTY_DRAFT(),
+  );
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -196,13 +261,7 @@ export function TransactionForm() {
   );
 
   if (investees.isPending || investors.isPending || commodities.isPending) {
-    return (
-      <div className="flex flex-col gap-6" aria-busy="true">
-        {[0, 1].map((card) => (
-          <Skeleton key={card} className="h-64 w-full rounded-card" />
-        ))}
-      </div>
-    );
+    return <TransactionFormSkeleton />;
   }
   if (investees.isError || investors.isError || commodities.isError) {
     return (
@@ -299,8 +358,27 @@ export function TransactionForm() {
       return;
     }
     try {
-      const created = await create.mutateAsync(input);
-      router.push(`/prudent/transactions/${created.id}`);
+      if (existing) {
+        // The investee is fixed, so the edit route does not take it.
+        await change.mutateAsync({
+          commodityId: input.commodityId,
+          title: input.title,
+          activity: input.activity,
+          location: input.location,
+          plannedVolumeKg: input.plannedVolumeKg,
+          startsOn: input.startsOn,
+          endsOn: input.endsOn,
+          procurementPriceKoboPerTonne: input.procurementPriceKoboPerTonne,
+          projectedSalePriceKoboPerTonne: input.projectedSalePriceKoboPerTonne,
+          shortfallThresholdBps: input.shortfallThresholdBps,
+          investments: input.investments,
+          milestones: milestoneChanges(draft),
+        });
+        router.push(`/prudent/transactions/${existing.id}`);
+      } else {
+        const created = await create.mutateAsync(input);
+        router.push(`/prudent/transactions/${created.id}`);
+      }
     } catch (error) {
       const problem = apiProblem(error);
       setErrors(problem.fields);
@@ -327,6 +405,8 @@ export function TransactionForm() {
       >
         <SelectField
           label="Investee"
+          help={existing ? "Fixed once the transaction exists." : undefined}
+          disabled={existing !== undefined}
           placeholder="Choose an investee"
           options={investees.data.map((organisation) => ({
             value: organisation.id,
@@ -334,7 +414,7 @@ export function TransactionForm() {
           }))}
           value={draft.investeeId}
           error={errors.investeeId}
-          onChange={(event) => update({ investeeId: event.target.value })}
+          onValueChange={(value) => update({ investeeId: value })}
         />
         <Rows
           label="Investors"
@@ -363,30 +443,28 @@ export function TransactionForm() {
                 options={investorOptions}
                 value={row.investorId}
                 error={errors[`investments.${index}.investorId`]}
-                onChange={(event) =>
-                  updateInvestor(row.key, { investorId: event.target.value })
+                onValueChange={(value) =>
+                  updateInvestor(row.key, { investorId: value })
                 }
               />
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
+                <DateField
                   label="Contract starts"
-                  type="date"
                   value={row.contractStartsOn}
                   error={errors[`investments.${index}.contractStartsOn`]}
-                  onChange={(event) =>
+                  onChange={(value) =>
                     updateInvestor(row.key, {
-                      contractStartsOn: event.target.value,
+                      contractStartsOn: value,
                     })
                   }
                 />
-                <TextField
+                <DateField
                   label="Contract ends"
-                  type="date"
                   value={row.contractEndsOn}
                   error={errors[`investments.${index}.contractEndsOn`]}
-                  onChange={(event) =>
+                  onChange={(value) =>
                     updateInvestor(row.key, {
-                      contractEndsOn: event.target.value,
+                      contractEndsOn: value,
                     })
                   }
                 />
@@ -416,7 +494,7 @@ export function TransactionForm() {
             }))}
             value={draft.commodityId}
             error={errors.commodityId}
-            onChange={(event) => update({ commodityId: event.target.value })}
+            onValueChange={(value) => update({ commodityId: value })}
           />
         </div>
         <TextAreaField
@@ -441,19 +519,17 @@ export function TransactionForm() {
             error={errors.plannedVolumeKg}
             onChange={(event) => update({ plannedTonnes: event.target.value })}
           />
-          <TextField
+          <DateField
             label="Starts"
-            type="date"
             value={draft.startsOn}
             error={errors.startsOn}
-            onChange={(event) => update({ startsOn: event.target.value })}
+            onChange={(value) => update({ startsOn: value })}
           />
-          <TextField
+          <DateField
             label="Ends"
-            type="date"
             value={draft.endsOn}
             error={errors.endsOn}
-            onChange={(event) => update({ endsOn: event.target.value })}
+            onChange={(value) => update({ endsOn: value })}
           />
         </div>
       </Section>
@@ -473,13 +549,12 @@ export function TransactionForm() {
                 updateInvestor(row.key, { principal: event.target.value })
               }
             />
-            <TextField
+            <DateField
               label="Principal due"
-              type="date"
               value={row.principalDueOn}
               error={errors[`investments.${index}.principalDueOn`]}
-              onChange={(event) =>
-                updateInvestor(row.key, { principalDueOn: event.target.value })
+              onChange={(value) =>
+                updateInvestor(row.key, { principalDueOn: value })
               }
             />
           </div>
@@ -550,13 +625,12 @@ export function TransactionForm() {
                     updateMilestone(row.key, { title: event.target.value })
                   }
                 />
-                <TextField
+                <DateField
                   label="Due"
-                  type="date"
                   value={row.dueOn}
                   error={errors[`milestones.${index}.dueOn`]}
-                  onChange={(event) =>
-                    updateMilestone(row.key, { dueOn: event.target.value })
+                  onChange={(value) =>
+                    updateMilestone(row.key, { dueOn: value })
                   }
                 />
               </div>
@@ -569,15 +643,54 @@ export function TransactionForm() {
         <Button
           type="button"
           variant="secondary"
-          onClick={() => router.push("/prudent/transactions")}
+          onClick={() =>
+            router.push(
+              existing
+                ? `/prudent/transactions/${existing.id}`
+                : "/prudent/transactions",
+            )
+          }
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? "Creating" : "Create transaction"}
-        </Button>
+        {existing ? (
+          <Button type="submit" disabled={change.isPending}>
+            {change.isPending ? "Saving" : "Save changes"}
+          </Button>
+        ) : (
+          <Button type="submit" disabled={create.isPending}>
+            {create.isPending ? "Creating" : "Create transaction"}
+          </Button>
+        )}
       </div>
     </form>
+  );
+}
+
+/** The four form sections, each a card of labelled fields. */
+export function TransactionFormSkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy="true">
+      {[2, 4, 3, 1].map((fields, section) => (
+        <div
+          key={section}
+          className="flex flex-col gap-5 rounded-card bg-card p-5 shadow-card sm:p-6"
+        >
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-6 w-32 rounded-inner" />
+            <Skeleton className="h-4 w-2/3 rounded-inner" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: fields }, (_, field) => (
+              <div key={field} className="flex flex-col gap-1.5">
+                <Skeleton className="h-4 w-24 rounded-inner" />
+                <Skeleton className="h-10 w-full rounded-field" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

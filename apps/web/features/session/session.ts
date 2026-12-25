@@ -1,4 +1,5 @@
 import { api, HttpError, type IConnection } from "@prudent/api-client";
+import { SIDEBAR_COOKIE } from "@prudent/ui/lib/sidebar";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { portalFor, type CurrentUser, type Portal } from "./portals";
@@ -34,4 +35,9 @@ export async function requirePortal(portal: Portal): Promise<CurrentUser> {
   const own = portalFor(user.role);
   if (own !== portal) redirect(`/${own}`);
   return user;
+}
+
+/** The sidebar as the person left it, so the first paint matches. */
+export async function sidebarCollapsed(): Promise<boolean> {
+  return (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
 }

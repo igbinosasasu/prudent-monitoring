@@ -8,7 +8,11 @@ import { DataTable } from "@prudent/ui/components/data-table";
 import { EmptyState } from "@prudent/ui/components/empty-state";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import {
+  Skeleton,
+  StatStripSkeleton,
+  TableSkeleton,
+} from "@prudent/ui/components/skeleton";
 import { Stat, StatStrip } from "@prudent/ui/components/stat-strip";
 import { formatDate, formatTonnes } from "@prudent/ui/lib/format";
 import Link from "next/link";
@@ -52,8 +56,8 @@ function WithPortfolio({
           <Skeleton className="h-12 w-64 rounded-inner" />
           <Skeleton className="h-5 w-80 rounded-inner" />
         </div>
-        <Skeleton className="h-28 w-full rounded-card" />
-        <Skeleton className="h-64 w-full rounded-card" />
+        <StatStripSkeleton />
+        <TableSkeleton rows={3} columns={4} />
       </div>
     );
   }
@@ -62,7 +66,7 @@ function WithPortfolio({
       <Card>
         <ErrorState
           title="Your figures could not be loaded"
-          description="The connection to Prudent failed. Check your connection, then try again."
+          description="The connection to Prudent Monitoring failed. Check your connection, then try again."
           action={
             <Button variant="secondary" onClick={() => portfolio.refetch()}>
               Try again
@@ -107,7 +111,7 @@ function Section({
         {link && (
           <Link
             href={link.href}
-            className="text-label text-brand hover:underline"
+            className="-my-2.5 py-2.5 text-label text-brand hover:underline"
           >
             {link.label}
           </Link>
@@ -196,7 +200,7 @@ export function PrudentHome() {
             title="Latest activity"
             link={{ href: "/prudent/activity", label: "All activity" }}
           >
-            <ActivityList transactionId={null} limit={10} withoutSessions />
+            <ActivityList transactionId={null} pageSize={10} withoutSessions />
           </Section>
         </div>
       )}
@@ -414,7 +418,7 @@ export function InvesteeHome() {
                         </div>
                         <Link
                           href={`/investee/transactions/${action.transaction.id}?tab=risks`}
-                          className="w-fit text-caption text-muted-foreground hover:text-foreground"
+                          className="-my-2.5 w-fit py-2.5 text-caption text-muted-foreground hover:text-foreground"
                         >
                           {action.transaction.reference} ·{" "}
                           {action.transaction.title}

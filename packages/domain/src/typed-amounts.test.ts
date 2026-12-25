@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { nairaToKobo, percentToBps, tonnesToKg } from "./typed-amounts.js";
+import {
+  bpsToPercent,
+  kgToTonnes,
+  koboToNaira,
+  nairaToKobo,
+  percentToBps,
+  tonnesToKg,
+} from "./typed-amounts.js";
 
 describe("nairaToKobo", () => {
   it('parses "1,400,000.50" naira to exactly 140000050 kobo', () => {
@@ -59,5 +66,26 @@ describe("tonnesToKg", () => {
 describe("percentToBps", () => {
   it("parses 12.5 percent to 1250 basis points", () => {
     expect(percentToBps("12.5")).toEqual({ ok: true, value: 1250 });
+  });
+});
+
+describe("figures back to typed text", () => {
+  it("drops trailing zeros and keeps every digit that matters", () => {
+    expect(koboToNaira(140000050)).toBe("1400000.5");
+    expect(koboToNaira(5)).toBe("0.05");
+    expect(koboToNaira(100)).toBe("1");
+    expect(kgToTonnes(500)).toBe("0.5");
+    expect(kgToTonnes(500_000)).toBe("500");
+    expect(bpsToPercent(1250)).toBe("12.5");
+    expect(bpsToPercent(1000)).toBe("10");
+  });
+
+  it("reads back to the same whole number", () => {
+    for (const kobo of [1, 99, 100, 123456789, 140000050]) {
+      expect(nairaToKobo(koboToNaira(kobo))).toEqual({ ok: true, value: kobo });
+    }
+    for (const kg of [1, 500, 1234, 500_000]) {
+      expect(tonnesToKg(kgToTonnes(kg))).toEqual({ ok: true, value: kg });
+    }
   });
 });

@@ -2,9 +2,10 @@
 
 import { tonnesToKg } from "@prudent/domain";
 import { Button } from "@prudent/ui/components/button";
+import { DateField } from "@prudent/ui/components/date-field";
 import { Card } from "@prudent/ui/components/card";
 import { ErrorState } from "@prudent/ui/components/error-state";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import { DetailsSkeleton } from "@prudent/ui/components/skeleton";
 import { TextAreaField, TextField } from "@prudent/ui/components/text-field";
 import { formatDate, formatTonnes } from "@prudent/ui/lib/format";
 import Link from "next/link";
@@ -114,7 +115,13 @@ export function ReportForm({
   );
 
   if (transaction.isPending) {
-    return <Skeleton className="h-96 w-full rounded-card" />;
+    return (
+      <div aria-busy="true" className="flex flex-col gap-6">
+        <DetailsSkeleton rows={2} />
+        <DetailsSkeleton rows={4} />
+        <DetailsSkeleton rows={3} />
+      </div>
+    );
   }
   if (transaction.isError) {
     return (
@@ -218,16 +225,13 @@ export function ReportForm({
           maxLength={200}
           onChange={(event) => change({ title: event.target.value }, ["title"])}
         />
-        <TextField
+        <DateField
           label="Visit date"
-          type="date"
           value={draft.visitedOn}
           disabled={headingFixed}
           error={errors.visitedOn}
           help="Not in the future."
-          onChange={(event) =>
-            change({ visitedOn: event.target.value }, ["visitedOn"])
-          }
+          onChange={(value) => change({ visitedOn: value }, ["visitedOn"])}
         />
         <TextAreaField
           label="Findings"
@@ -306,18 +310,15 @@ export function ReportForm({
                   </span>
                 </label>
                 {ticked && (
-                  <TextField
+                  <DateField
                     label={`Completed on, ${milestone.title}`}
-                    type="date"
                     value={draft.completed[milestone.id] ?? ""}
                     error={
                       errors[`milestones.${index}.completedOn`] ??
                       errors[`milestones.${index}.milestoneId`]
                     }
                     help="Not after the visit."
-                    onChange={(event) =>
-                      setCompletion(milestone.id, event.target.value)
-                    }
+                    onChange={(value) => setCompletion(milestone.id, value)}
                   />
                 )}
               </li>
@@ -348,7 +349,13 @@ export function DraftEditor({
 }) {
   const report = useReport(reportId);
   if (report.isPending) {
-    return <Skeleton className="h-96 w-full rounded-card" />;
+    return (
+      <div aria-busy="true" className="flex flex-col gap-6">
+        <DetailsSkeleton rows={2} />
+        <DetailsSkeleton rows={4} />
+        <DetailsSkeleton rows={3} />
+      </div>
+    );
   }
   if (report.isError) {
     return (

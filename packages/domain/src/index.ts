@@ -38,6 +38,9 @@ export {
 } from "./stock-cover.js";
 export { isCalendarDate, lagosToday } from "./lagos-date.js";
 export {
+  bpsToPercent,
+  kgToTonnes,
+  koboToNaira,
   nairaToKobo,
   percentToBps,
   tonnesToKg,

@@ -3,6 +3,7 @@
 import { lagosToday, nairaToKobo } from "@prudent/domain";
 import { Badge } from "@prudent/ui/components/badge";
 import { Button } from "@prudent/ui/components/button";
+import { DateField } from "@prudent/ui/components/date-field";
 import { Card } from "@prudent/ui/components/card";
 import { DataTable } from "@prudent/ui/components/data-table";
 import { KeyValueList } from "@prudent/ui/components/key-value-list";
@@ -14,6 +15,7 @@ import { formatNaira } from "@prudent/ui/lib/money";
 import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { apiProblem } from "@/features/api-errors/api-problem";
+import { ConfirmDialog } from "@/features/forms/confirm-dialog";
 import { FormPanel, useFormState } from "@/features/forms/form-panel";
 import {
   formatAge,
@@ -249,6 +251,7 @@ function InvestmentCard({
           <DataTable
             caption={`Repayments from ${investment.investor.name}`}
             rows={investment.repayments}
+            pageSize={10}
             getRowKey={(row) => row.id}
             columns={[
               {
@@ -329,10 +332,13 @@ function CloseInvestment({ investment }: { investment: Investment }) {
   const [problem, setProblem] = useState<string | null>(null);
   const owed = investment.outstandingPrincipalKobo > 0;
 
+  const [confirming, setConfirming] = useState(false);
+
   async function handleClose() {
     setProblem(null);
     try {
       await close.mutateAsync(undefined);
+      setConfirming(false);
     } catch (error) {
       setProblem(apiProblem(error).message);
     }
@@ -348,16 +354,25 @@ function CloseInvestment({ investment }: { investment: Investment }) {
       <Button
         variant="secondary"
         className="w-fit"
-        disabled={owed || close.isPending}
-        onClick={() => void handleClose()}
+        disabled={owed}
+        onClick={() => {
+          setProblem(null);
+          setConfirming(true);
+        }}
       >
         Close investment
       </Button>
-      {problem && (
-        <p role="alert" className="text-caption text-destructive">
-          {problem}
-        </p>
-      )}
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Close ${investment.investor.name}'s investment`}
+        description="Nothing is outstanding. Closing records that this investment is finished, and it cannot be reopened."
+        confirmLabel="Close investment"
+        pendingLabel="Closing"
+        pending={close.isPending}
+        problem={problem}
+        onConfirm={() => void handleClose()}
+      />
     </div>
   );
 }
@@ -422,13 +437,12 @@ function RecordRepaymentPanel({
         help={`Outstanding: ${formatNaira(investment.outstandingPrincipalKobo, "detail")}`}
         onChange={(event) => setAmount(event.target.value)}
       />
-      <TextField
+      <DateField
         label="Date received"
-        type="date"
         max={today}
         value={receivedOn}
         error={form.errors.receivedOn}
-        onChange={(event) => setReceivedOn(event.target.value)}
+        onChange={(value) => setReceivedOn(value)}
       />
       <TextField
         label="Reference"

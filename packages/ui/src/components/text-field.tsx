@@ -3,7 +3,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 
-type FrameProps = {
+export type FrameProps = {
   label: string;
   help?: string;
   error?: string;
@@ -16,12 +16,12 @@ type ControlProps = {
   className: string;
 };
 
-const CONTROL =
+export const CONTROL =
   "w-full rounded-field border border-input bg-card px-3 text-body text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive";
 
 // Label above, help below, error below in words. The error is tied to the
 // control so a screen reader announces it with the field.
-function FieldFrame({
+export function FieldFrame({
   label,
   help,
   error,
@@ -98,45 +98,6 @@ export function TextAreaField({
           className={cn(control.className, "min-h-24 py-2.5", className)}
           {...props}
         />
-      )}
-    </FieldFrame>
-  );
-}
-
-export function SelectField({
-  label,
-  help,
-  error,
-  placeholder,
-  options,
-  className,
-  ...props
-}: FrameProps &
-  Omit<ComponentProps<"select">, "id" | "children"> & {
-    placeholder: string;
-    options: readonly { value: string; label: string }[];
-  }) {
-  return (
-    <FieldFrame label={label} help={help} error={error}>
-      {(control) => (
-        <select
-          {...control}
-          className={cn(
-            control.className,
-            "h-10 pointer-coarse:h-11",
-            className,
-          )}
-          {...props}
-        >
-          <option value="" disabled>
-            {placeholder}
-          </option>
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
       )}
     </FieldFrame>
   );

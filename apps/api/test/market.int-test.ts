@@ -400,7 +400,7 @@ describe("prices recorded by Prudent", () => {
     expect(fresh.body.price).toMatchObject({ ageDays: 0, outOfDate: false });
 
     const activity = await call("analyst", "get", "/activity?limit=200");
-    expect(activity.body).toEqual(
+    expect(activity.body.entries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           action: "market_price.recorded",

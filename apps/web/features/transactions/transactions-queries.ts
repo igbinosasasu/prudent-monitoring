@@ -13,6 +13,7 @@ export type TransactionDetail = Awaited<
   ReturnType<typeof api.transactions.read>
 >;
 export type CreateTransactionInput = api.transactions.create.Body;
+type UpdateTransactionInput = api.transactions.update.Body;
 
 // Every transaction query starts with this key, so one invalidation refreshes
 // the list and every open detail.
@@ -56,6 +57,18 @@ export function useCreateTransaction() {
         queryKey: [TRANSACTIONS_KEY],
         exact: true,
       });
+    },
+  });
+}
+
+export function useUpdateTransaction(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: UpdateTransactionInput) =>
+      api.transactions.update(connection, id, changes),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(transactionQueryOptions(id).queryKey, updated);
+      return queryClient.invalidateQueries({ queryKey: [TRANSACTIONS_KEY] });
     },
   });
 }

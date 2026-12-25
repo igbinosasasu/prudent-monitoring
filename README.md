@@ -1,80 +1,23 @@
 # Prudent Monitoring
 
-Monitoring of investor-financed trades in agriculture, commodities and mining.
-This is the foundation: a NestJS API and a Next.js web app in one pnpm and
-Turborepo workspace. People sign in, land in the portal for their role
-(Prudent, investor or investee), and see the transactions they are allowed to
-see. The web app reaches the API on its own origin through a rewrite, so the
-session cookie belongs to the web app.
+Prudent Monitoring watches investor-financed trades in agriculture,
+commodities and mining. Prudent records each transaction for the investee,
+visits the site, and writes a monitoring report. A second person verifies the
+report before anyone outside Prudent sees it. Investors and investees then
+see the published figures, the alerts the rules raise, Prudent's
+recommendations, the repayments and the market prices. Each party sees only
+its own records.
 
-## Layout
+- Technical overview: [docs/technical-overview.md](docs/technical-overview.md)
+- Decisions: [money as whole numbers](docs/decisions/0001-money-as-whole-numbers.md),
+  [report versions and verification](docs/decisions/0002-report-versions-and-verification.md),
+  [access control](docs/decisions/0003-access-control.md)
+- Design system: [docs/design-system.md](docs/design-system.md)
+- Deployment: [docs/deployment.md](docs/deployment.md)
 
-```text
-apps/api              NestJS with Nestia, port 3001, every route under /api
-apps/web              Next.js App Router, Tailwind, port 3000
-packages/api-client   typed client generated from the API controllers
-packages/domain       business rules as pure functions, no framework
-packages/market-data  outside price sources: IMF prices and the NGN rate
-packages/db           Drizzle schema, migrations and database tests
-packages/ui           shared components and theme
-packages/config       shared ESLint and TypeScript settings
-docs/deployment.md    Railway and Vercel setup
-```
+## Test it in ten minutes
 
-## Setup from a fresh clone
-
-Needs Node 24 (`.nvmrc`), pnpm 10.33.4 through Corepack, and Docker.
-
-```bash
-corepack enable
-docker compose up -d --wait
-pnpm install
-pnpm bootstrap
-pnpm dev
-```
-
-`pnpm bootstrap` creates `.env` from `.env.example` in `apps/api`, `apps/web`
-and `packages/db` where one does not exist,
-applies the database migrations and seeds the demo people. Open
-http://localhost:3000 and sign in.
-
-The API refuses to start, and names what is missing, unless `DATABASE_URL`,
-`BETTER_AUTH_SECRET` (32 or more characters), `WEB_ORIGIN` and `PORT` are set.
-
-## Demo accounts
-
-`pnpm db:seed` creates the organisations, commodities and these people, all
-with the password in `SEED_PASSWORD` (12 or more characters, never printed).
-It skips anyone who exists, so running it twice is safe. It creates no
-transactions.
-
-`pnpm demo:seed` then adds the brief's three transactions on an empty
-database, through the API's own services, each step taken by the person who
-would take it, so every figure, alert and audit event is produced by the real
-rules. Dates sit around the day it runs. To start again from nothing:
-
-```bash
-ALLOW_DEMO_RESET=true pnpm demo:reset
-```
-
-That drops every table in `DATABASE_URL`, migrates, seeds the people and runs
-the demo. It refuses to run without `ALLOW_DEMO_RESET=true`.
-
-| Transaction | Investor   | State after the demo                                                                    |
-| ----------- | ---------- | --------------------------------------------------------------------------------------- |
-| Alpha       | Investor A | ₦100m, ₦20m repaid; 80 of 100 t; published; 20% shortfall alert with one recommendation |
-| Horizon     | Investor A | ₦50m, nothing repaid; 76 of 80 t; report in review, written by the analyst              |
-| Meridian    | Investor B | ₦60m, ₦10m repaid; 58 of 60 t; published; healthy, cover 1.39                           |
-
-Investor A's outstanding exposure reads ₦130m and Investor B's ₦50m. Horizon's
-report waits for a verifier: sign in as `verifier@prudent.example` to verify
-and publish it. Evidence files are tiny PDFs that say inside they are fictional.
-
-Sesame (₦1,400,000 a tonne) and lithium (₦1,200,000) get prices marked
-Simulated, because no outside source prices them. Soybeans have no price until
-the API fetches the IMF figure, which it does when it starts. With the price of
-24 Dec 2026, publishing Horizon gives a cover of 0.94 and opens a low-cover
-alert; a later price can give a different figure.
+The live password is shared privately. Every account below uses it.
 
 | Email                             | Role             | Organisation      |
 | --------------------------------- | ---------------- | ----------------- |
@@ -86,6 +29,89 @@ alert; a later price can give a different figure.
 | `alpha@commodities.example`       | Investee         | Alpha Commodities |
 | `horizon@trading.example`         | Investee         | Horizon Trading   |
 | `meridian@minerals.example`       | Investee         | Meridian Minerals |
+
+1. **Investor A** (2 min). The home page reads ₦130m outstanding across Alpha
+   and Horizon. Open Alpha: 80 of 100 t procured and a critical 20%
+   procurement shortfall alert, with Prudent's recommendation. Check Prices.
+   Then sign out.
+2. **Investor B** (1 min). Only Meridian, ₦50m outstanding. Paste Alpha's
+   address from step 1 into the browser: it answers "Transaction not found".
+3. **Verifier** (2 min). Home shows Horizon's report waiting. Open it, read the
+   findings and evidence, press Verify, then Publish. The publish preview
+   shows the figures before and after. Publishing opens a low stock cover
+   alert, because unsold soybeans at the live IMF price cover less than what is
+   owed.
+4. **Analyst** (3 min). On Horizon, add a recommendation to the new alert in
+   the Risks tab, then record a repayment in the Money tab and watch the
+   outstanding figure fall. Edit terms is gone now that a report is published.
+   Activity lists every step, by whom and when. Prices shows the IMF series
+   with its chart.
+5. **Horizon** (2 min). The investee sees the published report, the alert,
+   the recommendation and the repayment, and on Access, which investors can
+   see its records and until when.
+
+## Layout
+
+```text
+apps/api              NestJS with Nestia, port 3001, every route under /api
+apps/web              Next.js App Router, Tailwind, port 3000
+apps/e2e              Playwright end-to-end flow
+packages/api-client   typed client generated from the API controllers
+packages/domain       business rules as pure functions, no framework
+packages/market-data  outside price sources: IMF prices and the NGN rate
+packages/db           Drizzle schema, migrations and database tests
+packages/ui           shared components and theme
+packages/config       shared ESLint and TypeScript settings
+```
+
+## Setup from a fresh clone
+
+Needs Node 24 (`.nvmrc`), pnpm 10.33.4 through Corepack, and Docker.
+
+```bash
+corepack enable
+docker compose up -d --wait
+pnpm install
+pnpm bootstrap
+ALLOW_DEMO_RESET=true pnpm demo:reset
+pnpm dev
+```
+
+`pnpm bootstrap` creates `.env` from `.env.example` in `apps/api`, `apps/web`
+and `packages/db` where one does not exist, applies the migrations and seeds
+the demo people. `pnpm demo:reset` then rebuilds the database with the
+brief's three transactions. Open http://localhost:3000 and sign in with the
+`SEED_PASSWORD` from `packages/db/.env`.
+
+The API refuses to start, and names what is missing, unless `DATABASE_URL`,
+`BETTER_AUTH_SECRET` (32 or more characters), `WEB_ORIGIN` and `PORT` are set.
+
+## Demo data
+
+`pnpm db:seed` creates the organisations, commodities and people, all with the
+password in `SEED_PASSWORD` (12 or more characters). It skips anyone who
+exists, so running it twice is safe. It creates no transactions.
+
+`pnpm demo:seed` adds the brief's three transactions to an empty database
+through the API's own services, each step taken by the person who would take
+it, so every figure, alert and audit event comes from the real rules. Dates sit
+around the day it runs. `ALLOW_DEMO_RESET=true pnpm demo:reset` drops every
+table in `DATABASE_URL`, migrates, seeds the people and runs the demo, and
+signs everyone out. It refuses to run without `ALLOW_DEMO_RESET=true`.
+
+| Transaction | Investor   | State after the demo                                                                    |
+| ----------- | ---------- | --------------------------------------------------------------------------------------- |
+| Alpha       | Investor A | ₦100m, ₦20m repaid; 80 of 100 t; published; 20% shortfall alert with one recommendation |
+| Horizon     | Investor A | ₦50m, nothing repaid; 76 of 80 t; report in review, written by the analyst              |
+| Meridian    | Investor B | ₦60m, ₦10m repaid; 58 of 60 t; published; healthy, cover 1.39                           |
+
+Sesame (₦1,400,000 a tonne) and lithium (₦1,200,000) carry prices marked
+Simulated. No free public sesame feed was found, and the IMF lithium price is
+for 99% pure metal, not the product in Meridian's deal. Soybeans have no price
+until the API fetches the IMF figure, which it does when it starts. With the
+price of 24 Dec 2026, publishing Horizon gives a cover of 0.94 and opens a
+low-cover alert; a later price can give a different figure. Evidence files are
+tiny PDFs that say inside they are fictional.
 
 ## Who sees what
 
@@ -114,7 +140,8 @@ then checks hourly, fetching anything last fetched over 24 hours ago, in the
 background, so no page waits on an outside service. A failed fetch is logged
 and the last price stays. Prudent can press Refresh now on `/prudent/prices`,
 and records sesame and lithium prices there by hand. A price older than its
-commodity's limit (45 days) is marked out of date. Each person sees prices
+commodity's limit is marked out of date: 60 days for soybeans, because the IMF
+publishes about two weeks after a month ends, and 45 for the others. Each person sees prices
 only for the commodities in their transactions. The tests answer every fetch
 from saved responses in `packages/market-data/test/fixtures` and never call
 the live services.
@@ -133,6 +160,7 @@ creates both `prudent` and `prudent_test`.
 | `pnpm typecheck`    | TypeScript across every package                                      |
 | `pnpm test`         | Unit tests (Vitest)                                                  |
 | `pnpm test:int`     | Database, then API, integration tests                                |
+| `pnpm test:e2e`     | The brief's workflow in a browser, on its own database (see below)   |
 | `pnpm db:seed`      | Creates the demo organisations and people                            |
 | `pnpm demo:seed`    | Adds the three demo transactions to an empty database                |
 | `pnpm demo:reset`   | Rebuilds the database with demo data (needs `ALLOW_DEMO_RESET=true`) |
@@ -140,6 +168,15 @@ creates both `prudent` and `prudent_test`.
 | `pnpm generate:api` | Regenerates the client after a controller changes                    |
 | `pnpm db:generate`  | Writes a migration after a schema change                             |
 | `pnpm db:migrate`   | Applies pending migrations to `DATABASE_URL`                         |
+
+`pnpm test:e2e` builds the API, rebuilds a database called `prudent_e2e` with
+the demo data, starts the API on port 3301 and a production build of the web
+app on 3300, and runs one Playwright flow through the brief's eight steps
+across all three portals. It also checks that Investor A gets "not found" for
+Investor B's transaction, that a verifier cannot verify a report they wrote,
+and that the next person to sign in on the same browser sees nothing of the
+last. The first run needs `pnpm --filter @prudent/e2e exec playwright install
+chromium`.
 
 The generated client is committed. CI regenerates it and fails if anything
 differs, so a controller change and its client always land together.

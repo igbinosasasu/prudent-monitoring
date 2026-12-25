@@ -46,3 +46,27 @@ export function tonnesToKg(text: string): TypedAmount {
 export function percentToBps(text: string): TypedAmount {
   return parseScaled(text, 2);
 }
+
+// The reverse, so a stored figure can be put back in a form as text that reads
+// back to exactly the same whole number. Trailing zeros after the point go.
+function scaledToText(value: number, places: number): string {
+  const digits = String(value).padStart(places + 1, "0");
+  const whole = digits.slice(0, -places);
+  const fraction = digits.slice(-places).replace(/0+$/, "");
+  return fraction === "" ? whole : `${whole}.${fraction}`;
+}
+
+/** 140000050 kobo to "1400000.5" naira. */
+export function koboToNaira(kobo: number): string {
+  return scaledToText(kobo, 2);
+}
+
+/** 500 kilograms to "0.5" tonnes. */
+export function kgToTonnes(kg: number): string {
+  return scaledToText(kg, 3);
+}
+
+/** 1250 basis points to "12.5" percent. */
+export function bpsToPercent(bps: number): string {
+  return scaledToText(bps, 2);
+}

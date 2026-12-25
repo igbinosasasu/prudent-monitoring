@@ -1,6 +1,6 @@
 import { HttpError } from "@prudent/api-client";
 
-export interface ApiProblem {
+interface ApiProblem {
   status: number | null;
   message: string;
   /** Field path, such as investments.0.principalKobo, to its message. */

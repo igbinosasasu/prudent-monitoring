@@ -8,15 +8,12 @@ import {
 
 export type ReportDetail = Awaited<ReturnType<typeof api.reports.read>>;
 export type ReportVersion = ReportDetail["versions"][number];
-export type ReportSummary = Awaited<
-  ReturnType<typeof api.transactions.reports.forTransaction>
->[number];
 export type AwaitingVerification = Awaited<
   ReturnType<typeof api.reports.awaiting_verification.awaitingVerification>
 >[number];
 export type PublishPreview = Awaited<ReturnType<typeof api.reports.preview>>;
 export type CreateReportInput = api.transactions.reports.create.Body;
-export type UpdateDraftInput = api.reports.draft.updateDraft.Body;
+type UpdateDraftInput = api.reports.draft.updateDraft.Body;
 
 // Reports change the transaction's figures and alerts, so a change refreshes
 // both key families.

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@prudent/ui/components/button";
-import { SidePanel } from "@prudent/ui/components/side-panel";
+import { Modal } from "@prudent/ui/components/modal";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { apiProblem } from "@/features/api-errors/api-problem";
 import { useFocusFirstError } from "./use-focus-first-error";
@@ -64,7 +64,7 @@ export function FormPanel({
   children: ReactNode;
 }) {
   return (
-    <SidePanel
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
       title={title}
@@ -85,7 +85,7 @@ export function FormPanel({
         ref={formRef}
         noValidate
         onSubmit={onSubmit}
-        className="flex flex-col gap-5 pb-4"
+        className="flex flex-col gap-5 pb-2"
       >
         {form.message && (
           <p role="alert" className="text-body text-destructive">
@@ -94,6 +94,6 @@ export function FormPanel({
         )}
         {children}
       </form>
-    </SidePanel>
+    </Modal>
   );
 }

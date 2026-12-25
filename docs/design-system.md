@@ -12,36 +12,36 @@ A finance tool that reads like a statement: large clear figures, soft borderless
 
 ## Colour
 
-| Token                               | Light                 | Dark                  | Use                                                                |
-| ----------------------------------- | --------------------- | --------------------- | ------------------------------------------------------------------ |
-| `background`                        | `#F6F6F4`             | `#0E0F11`             | Page canvas                                                        |
-| `card`                              | `#FFFFFF`             | `#17191C`             | Cards and dialogs                                                  |
-| `foreground`                        | `#14161A`             | `#F2F2F0`             | Main text                                                          |
-| `muted-foreground`                  | `#5F646D`             | `#9BA1AB`             | Labels and help text                                               |
-| `secondary`                         | ink at 4.5%           | ink at 8%             | Secondary buttons, segmented track, neutral badge, hover, skeleton |
-| `secondary-hover`                   | ink at 9%             | ink at 13%            | Hover on secondary                                                 |
-| `thumb`                             | `#FFFFFF`             | `#33373E`             | Raised thumb: segmented control, theme switch, current nav item    |
-| `scrim`                             | ink at 32%            | black at 60%          | Behind drawers and dialogs; dark in both themes                    |
-| `border`                            | `#E6E5E1`             | `#2A2D33`             | Dividers inside cards, outline badge                               |
-| `input`                             | `#8A8D94`             | `#686E79`             | Form field edges                                                   |
-| `primary`                           | `#14161A`             | `#F2F2F0`             | Main action                                                        |
-| `primary-foreground`                | `#FFFFFF`             | `#14161A`             | Text on the main action                                            |
-| `brand` (also `ring`)               | `#2447B8`             | `#8FA9FF`             | Links, focus ring, chart line                                      |
-| `brand-muted`                       | `#E8EDFB`             | `#18213D`             | Tint behind the Verified badge                                     |
-| `success` / `success-muted`         | `#0B6B43` / `#E4F4EC` | `#6FD3A4` / `#12291F` | Healthy                                                            |
-| `warning` / `warning-muted`         | `#8A5300` / `#FCF0D9` | `#F0BE66` / `#2E2410` | Needs attention                                                    |
-| `destructive` / `destructive-muted` | `#B42318` / `#FDEAE8` | `#FF9C93` / `#331716` | Breach                                                             |
+| Token                               | Light                 | Dark                  | Use                                                                 |
+| ----------------------------------- | --------------------- | --------------------- | ------------------------------------------------------------------- |
+| `background`                        | `#F6F6F4`             | `#0E0F11`             | Page canvas                                                         |
+| `card`                              | `#FFFFFF`             | `#17191C`             | Cards and dialogs                                                   |
+| `foreground`                        | `#14161A`             | `#F2F2F0`             | Main text                                                           |
+| `muted-foreground`                  | `#5F646D`             | `#9BA1AB`             | Labels and help text                                                |
+| `secondary`                         | ink at 4.5%           | ink at 8%             | Secondary buttons, neutral badge, hover, skeleton                   |
+| `secondary-hover`                   | ink at 9%             | ink at 13%            | Hover on secondary                                                  |
+| `thumb`                             | `#FFFFFF`             | `#33373E`             | Raised thumb of the theme switch                                    |
+| `scrim`                             | ink at 32%            | black at 60%          | Behind drawers and dialogs, with a small blur                       |
+| `border`                            | `#E6E5E1`             | `#2A2D33`             | Dividers inside cards, outline badge                                |
+| `input`                             | `#8A8D94`             | `#686E79`             | Form field edges                                                    |
+| `primary`                           | `#2447B8`             | `#8FA9FF`             | Main action, selected day                                           |
+| `primary-foreground`                | `#FFFFFF`             | `#0E0F11`             | Text on the main action                                             |
+| `brand` (also `ring`)               | `#2447B8`             | `#8FA9FF`             | The one accent: links, focus, current tab, chart line, logo         |
+| `brand-muted`                       | `#E8EDFB`             | `#18213D`             | Current nav item, current page number, Verified badge, sign-in side |
+| `success` / `success-muted`         | `#0B6B43` / `#E4F4EC` | `#6FD3A4` / `#12291F` | Healthy                                                             |
+| `warning` / `warning-muted`         | `#8A5300` / `#FCF0D9` | `#F0BE66` / `#2E2410` | Needs attention                                                     |
+| `destructive` / `destructive-muted` | `#B42318` / `#FDEAE8` | `#FF9C93` / `#331716` | Breach                                                              |
 
-Text pairs measure at least 5:1 in both themes, and field edges at least 3:1. `secondary` is translucent ink so it reads the same on a card and on the canvas; its light value is the largest that keeps muted text at 5:1 on the canvas. The accent is blue because green already means healthy.
+Text pairs measure at least 5:1 in both themes, and field edges at least 3:1. `secondary` is translucent ink so it reads the same on a card and on the canvas; its light value is the largest that keeps muted text at 5:1 on the canvas. The accent is blue because green already means healthy. Blue is the only accent: the main action, the current place (nav item, tab, page number) and links all use it, so the eye always finds where it is and what to press.
 
 ## Radius
 
-| Element                                                        | Radius    |
-| -------------------------------------------------------------- | --------- |
-| Cards, table container, dialogs, side panels                   | 20px      |
-| Inputs, selects, menus                                         | 12px      |
-| Buttons, badges, filter pills, segmented control, theme switch | Full pill |
-| Small items inside a card (file row, colour swatch)            | 10px      |
+| Element                                             | Radius    |
+| --------------------------------------------------- | --------- |
+| Cards, table container, dialogs, toasts, calendar   | 20px      |
+| Inputs, selects, menus                              | 12px      |
+| Buttons, badges, pagination, theme switch           | Full pill |
+| Small items inside a card (file row, colour swatch) | 10px      |
 
 An inner corner is never rounder than the card around it.
 
@@ -50,7 +50,7 @@ An inner corner is never rounder than the card around it.
 - Cards have no border. In light, a soft two-layer shadow: `0 1px 2px rgb(20 22 26 / 0.04), 0 4px 16px rgb(20 22 26 / 0.04)`. In dark, no shadow; the lighter card surface gives the depth.
 - Borders are for dividers inside a card and the outline badge, never for edges.
 - Dialogs, menus, drawers and tooltips cast a real shadow: `0 12px 32px` at 12% ink in light, 50% black in dark.
-- The sidebar sits on the canvas with no edge; whitespace separates it from the content.
+- The sidebar is on the `card` surface with a 1px `border` on its right and the card shadow, so it reads as its own panel in both themes. The phone header uses the same surface with a bottom border.
 - Never put a card inside a card. Use dividers.
 
 ## Type
@@ -89,25 +89,39 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 **Status badge.** Pill, tinted background, dark text of the same hue, always a word. Draft is grey, In review amber, Verified blue, Published green, Superseded grey outline.
 
-**Price origin badge.** Outline pill: Feed, Recorded or Simulated, followed by source and age.
+**Price origin badge.** A pill followed by source and age. Live feed is green with a small pulsing dot, which stops for people who ask for reduced motion. Recorded is blue. Simulated is an outline pill, and a simulated price card says in one line why there is no feed.
 
-**Data table.** Card container, a plain header row of muted labels, 1px row dividers, no zebra stripes, amounts right aligned, each row a real link: the title cell holds the link and stretches it over the row, so rows open in a new tab and are announced as links, with a `secondary` hover and a visible focus ring on the row. Other cells stay non-interactive. On phones each row becomes a two-line list item.
+**Logo.** A brand square with a white line that rises and ends in a tick, beside the words "Prudent Monitoring". The square alone in the collapsed sidebar and as the favicon. "Prudent Monitoring" names the product; "Prudent" names the firm (Prudent analyst, the `/prudent` portal).
 
-**Tabs and segmented control.** Page tabs are text with a 2px underline. Short choices use a segmented pill: `secondary` track, `thumb` for the chosen option. Labels never wrap.
+**Data table.** Card container, a plain header row of muted labels, 1px row dividers, no zebra stripes, amounts right aligned, each row a real link: the title cell holds the link and stretches it over the row, so rows open in a new tab and are announced as links, with a `secondary` hover and a visible focus ring on the row. Other cells stay non-interactive. On phones each row becomes a two-line list item. Lists that arrive whole show 10 rows a page; the activity trail pages on the server, 20 a page.
+
+**Pagination.** "1 to 10 of 34" on the left, then Previous, page numbers with gaps, Next. The current page is a `brand-muted` pill. Hidden when there is one page.
+
+**Tabs.** Page tabs are text with a 2px underline, `brand` on the current tab. On phones the row scrolls sideways inside itself; the page never does. Labels never wrap.
 
 **Key and value rows.** Muted label left, value right, divider between.
 
-**Buttons.** Primary is solid ink. Secondary is `secondary`. Quiet is muted text that gains a `secondary` fill on hover. Destructive is tinted (`destructive-muted` with `destructive` text) and fills solid only on hover, so it never outshouts the primary; use it only for actions that remove or reverse. Disabled is the same button at 40% with the reason beside it. One primary button per view.
+**Buttons.** Primary is solid `primary` blue. Secondary is `secondary`. Quiet is muted text that gains a `secondary` fill on hover. Destructive is tinted (`destructive-muted` with `destructive` text) and fills solid only on hover, so it never outshouts the primary; use it only for actions that remove or reverse. Disabled is the same button at 40% with the reason beside it. One primary button per view.
 
 **Forms.** Label above field, help below, error below in words. Values survive a failed submit. A disabled action says why and who can do it.
 
+**Select.** A field-shaped trigger with the chosen label and an up-down chevron, opening a menu on `card` with a raised shadow; the chosen option is `brand` with a tick. Never the native select in a form.
+
+**Date field.** A field-shaped button showing `24 Dec 2026` and a calendar icon. It opens a calendar with month and year lists (2000 to ten years ahead), weeks starting Monday, today in `brand`, the chosen day a `primary` circle, and days outside the allowed range faded and disabled. The value stays `YYYY-MM-DD`.
+
+**Modal.** Short forms and confirmations: record a price, record or reverse a repayment, close an investment, add a recommendation, publish, send back, amend, an organisation. Centred, 512px wide, from 640px up; a bottom sheet with a grab handle below. Focus moves in and returns to the opener, Escape closes it, and typed values survive a refusal. Long forms (a transaction, a report) stay pages.
+
+**Toast.** Short news after an action, such as what a price refresh found: bottom right, or bottom on phones, on a frosted `card` surface, with a green, red or blue icon and a dismiss button. Six seconds, and announced to screen readers.
+
+**Alert card.** A plain card: a tinted round icon (red octagon for critical, amber triangle for warning, green tick for resolved), the title and a badge in words, then the sentence and the figures it came from.
+
 **Report review.** A reading column of 720px with a side card holding status, the publish preview, version history and actions. On phones the actions stick to the bottom.
 
-**Loading, empty, error.** Skeletons shaped like the content. Empty states say what will appear and offer the next action. Errors say what happened and what to do: a `destructive` icon in a `destructive-muted` circle, the title in body ink, the explanation muted, and a normal secondary button. Never a red panel behind text.
+**Loading, empty, error.** Skeletons shaped like the content: the table skeleton has a header and rows, the stat strip skeleton has label, figure and context per stat, and detail cards have label and value rows. A skeleton's corners match what it stands in for. Empty states say what will appear and offer the next action. Errors say what happened and what to do: a `destructive` icon in a `destructive-muted` circle, the title in body ink, the explanation muted, and a normal secondary button. Never a red panel behind text.
 
-**Navigation.** Sidebar items are muted text pills; the current page is a `thumb` pill with a card shadow.
+**Navigation.** Sidebar items are muted text pills; the current page is a `brand-muted` pill with `brand` text. Whether the sidebar is collapsed is kept in a cookie, so the server draws it right and it never flashes open.
 
-**Charts.** One `brand` line, faint horizontal gridlines, no gradient fill. Only where it answers a question.
+**Charts.** Recharts, through the one `PriceChart` in `packages/ui`. One `brand` line, faint horizontal gridlines, no gradient fill, a tooltip with the month and price, colours read from the theme's variables. Hidden from screen readers, with a table of the same figures beside it. Only where it answers a question.
 
 ## Theme switch
 
@@ -125,4 +139,4 @@ Hierarchy comes from size and space, not heavy weights. Medium is 450, never 500
 
 ## Never
 
-Gradients, glass effects, glow, emoji, decorative icons, greetings, stock photos, charts with no question behind them, colour without words.
+Gradients, glow, emoji, decorative icons, greetings, stock photos, charts with no question behind them, colour without words. Blur only behind a scrim and on toasts, never on cards or page surfaces.

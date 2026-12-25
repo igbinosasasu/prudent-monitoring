@@ -1,7 +1,7 @@
 // Better Auth's two endpoints in use. They are not Nest routes, so they are not
 // in the generated client; plain fetch on the same origin is all they need.
 
-export type SignInResult = { ok: true } | { ok: false; message: string };
+type SignInResult = { ok: true } | { ok: false; message: string };
 
 export async function signIn(
   email: string,

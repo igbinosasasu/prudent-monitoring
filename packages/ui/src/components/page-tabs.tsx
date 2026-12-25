@@ -12,7 +12,10 @@ export function PageTabs({
   children: ReactNode;
 }) {
   return (
-    <nav aria-label={label} className="flex gap-6 border-b">
+    <nav
+      aria-label={label}
+      className="-mx-4 flex [scrollbar-width:none] gap-6 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0"
+    >
       {children}
     </nav>
   );
@@ -39,7 +42,7 @@ export function PageTab({
       className: cn(
         "-mb-px flex h-10 items-center border-b-2 text-label whitespace-nowrap transition-colors duration-150 pointer-coarse:h-11",
         current
-          ? "border-foreground text-foreground"
+          ? "border-brand text-brand"
           : "border-transparent text-muted-foreground hover:text-foreground",
         className,
       ),

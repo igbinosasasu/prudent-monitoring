@@ -6,7 +6,10 @@ import { Card } from "@prudent/ui/components/card";
 import { CoverMeter } from "@prudent/ui/components/cover-meter";
 import { ErrorState } from "@prudent/ui/components/error-state";
 import { KeyValueList } from "@prudent/ui/components/key-value-list";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import {
+  DetailsSkeleton,
+  HeaderSkeleton,
+} from "@prudent/ui/components/skeleton";
 import { TextAreaField } from "@prudent/ui/components/text-field";
 import {
   formatDate,
@@ -19,6 +22,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useRef, useState, type ReactNode } from "react";
 import { apiProblem, isNotFound } from "@/features/api-errors/api-problem";
+import { ConfirmDialog } from "@/features/forms/confirm-dialog";
 import { NotFound } from "@/features/not-found/not-found";
 import { alertSentence } from "@/features/risks/alert-list";
 import { coverReading } from "@/features/risks/cover-reading";
@@ -63,8 +67,12 @@ export function ReportReview({
         className="grid gap-6 lg:grid-cols-[minmax(0,720px)_1fr]"
         aria-busy="true"
       >
-        <Skeleton className="h-[480px] rounded-card" />
-        <Skeleton className="h-72 rounded-card" />
+        <div className="flex flex-col gap-6">
+          <HeaderSkeleton />
+          <DetailsSkeleton rows={6} />
+          <DetailsSkeleton rows={3} />
+        </div>
+        <DetailsSkeleton rows={2} />
       </div>
     );
   }
@@ -85,7 +93,7 @@ export function ReportReview({
       <Card>
         <ErrorState
           title="This report could not be loaded"
-          description="The connection to Prudent failed. Check your connection, then try again."
+          description="The connection to Prudent Monitoring failed. Check your connection, then try again."
           action={
             <Button variant="secondary" onClick={() => report.refetch()}>
               Try again
@@ -107,7 +115,7 @@ export function ReportReview({
       <header className="flex flex-col gap-2">
         <Link
           href={`/${portal}/transactions/${transactionId}?tab=monitoring`}
-          className="w-fit text-label text-muted-foreground hover:text-foreground"
+          className="-my-2.5 w-fit py-2.5 text-label text-muted-foreground hover:text-foreground"
         >
           {detail.transaction.reference} · {detail.transaction.title}
         </Link>
@@ -382,6 +390,9 @@ function WorkflowCard({
   const step = useReportStep(detail.id);
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [asking, setAsking] = useState<"publish" | "sendBack" | "amend" | null>(
+    null,
+  );
   const preview = usePublishPreview(
     detail.id,
     actions?.preview.allowed === true,
@@ -393,11 +404,20 @@ function WorkflowCard({
     try {
       await step.mutateAsync(next);
       setNote("");
+      setAsking(null);
     } catch (error) {
       const found = apiProblem(error);
       setProblem(Object.values(found.fields)[0] ?? found.message);
     }
   }
+
+  function ask(dialog: NonNullable<typeof asking>) {
+    setProblem(null);
+    setAsking(dialog);
+  }
+  const closeDialog = (open: boolean) => {
+    if (!open) setAsking(null);
+  };
 
   const stage = newest.status;
   const pending = step.isPending;
@@ -443,34 +463,20 @@ function WorkflowCard({
             </Button>
           </Action>
         ) : (
-          <>
-            {preview.data && <PreviewSummary preview={preview.data} />}
-            <Action reason={actions.publish.reason}>
-              <Button
-                disabled={!actions.publish.allowed || pending}
-                onClick={() => void run({ kind: "publish" })}
-              >
-                Publish
-              </Button>
-            </Action>
-          </>
+          <Action reason={actions.publish.reason}>
+            <Button
+              disabled={!actions.publish.allowed || pending}
+              onClick={() => ask("publish")}
+            >
+              Publish
+            </Button>
+          </Action>
         )}
         <Action reason={actions.sendBack.reason}>
-          {actions.sendBack.allowed && (
-            <TextAreaField
-              label="What needs changing"
-              rows={3}
-              value={note}
-              maxLength={2000}
-              onChange={(event) => setNote(event.target.value)}
-            />
-          )}
           <Button
             variant="secondary"
-            disabled={
-              !actions.sendBack.allowed || pending || note.trim() === ""
-            }
-            onClick={() => void run({ kind: "sendBack", note: note.trim() })}
+            disabled={!actions.sendBack.allowed || pending}
+            onClick={() => ask("sendBack")}
           >
             Send back to the author
           </Button>
@@ -480,20 +486,10 @@ function WorkflowCard({
   } else {
     body = (
       <Action reason={actions.amend.reason}>
-        {actions.amend.allowed && (
-          <TextAreaField
-            label="Why it needs amending"
-            rows={3}
-            value={note}
-            help="The published version stays as it is until the amendment is published."
-            maxLength={2000}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        )}
         <Button
           variant="secondary"
-          disabled={!actions.amend.allowed || pending || note.trim() === ""}
-          onClick={() => void run({ kind: "amend", reason: note.trim() })}
+          disabled={!actions.amend.allowed || pending}
+          onClick={() => ask("amend")}
         >
           Start an amendment
         </Button>
@@ -509,12 +505,65 @@ function WorkflowCard({
           <ReportStatus status={stage} />
         </div>
         {body}
-        {problem && (
+        {problem && asking === null && (
           <p role="alert" className="text-body text-destructive">
             {problem}
           </p>
         )}
       </div>
+      <ConfirmDialog
+        open={asking === "publish"}
+        onOpenChange={closeDialog}
+        title={`Publish version ${newest.version}`}
+        description="Investors and the investee will see this report, and the figures below become the transaction's monitoring figures."
+        confirmLabel="Publish"
+        pendingLabel="Publishing"
+        pending={pending}
+        problem={problem}
+        onConfirm={() => void run({ kind: "publish" })}
+      >
+        {preview.data && <PreviewSummary preview={preview.data} />}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={asking === "sendBack"}
+        onOpenChange={closeDialog}
+        title="Send back to the author"
+        description="The report returns to draft with your note, and the author changes it before submitting again."
+        confirmLabel="Send back"
+        pendingLabel="Sending"
+        pending={pending}
+        canConfirm={note.trim() !== ""}
+        problem={problem}
+        onConfirm={() => void run({ kind: "sendBack", note: note.trim() })}
+      >
+        <TextAreaField
+          label="What needs changing"
+          rows={4}
+          value={note}
+          maxLength={2000}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={asking === "amend"}
+        onOpenChange={closeDialog}
+        title="Start an amendment"
+        description="The published version stays as it is until the amendment is published."
+        confirmLabel="Start amendment"
+        pendingLabel="Starting"
+        pending={pending}
+        canConfirm={note.trim() !== ""}
+        problem={problem}
+        onConfirm={() => void run({ kind: "amend", reason: note.trim() })}
+      >
+        <TextAreaField
+          label="Why it needs amending"
+          rows={4}
+          value={note}
+          maxLength={2000}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </ConfirmDialog>
     </Card>
   );
 }

@@ -1,9 +1,15 @@
 import { api, connection } from "@prudent/api-client";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 
 export type Portfolio = Awaited<ReturnType<typeof api.portfolio.read>>;
 export type PortfolioTransaction = Portfolio["transactions"][number];
-export type ActivityEntry = Awaited<ReturnType<typeof api.activity>>[number];
+export type ActivityEntry = Awaited<
+  ReturnType<typeof api.activity>
+>["entries"][number];
 
 const portfolioQueryOptions = queryOptions({
   queryKey: [api.portfolio.read.path()],
@@ -13,6 +19,7 @@ const portfolioQueryOptions = queryOptions({
 function activityQueryOptions(
   transactionId: string | null,
   limit: number,
+  offset: number,
   withoutSessions: boolean,
 ) {
   return queryOptions({
@@ -20,14 +27,18 @@ function activityQueryOptions(
       api.activity.METADATA.path,
       transactionId,
       limit,
+      offset,
       withoutSessions,
     ],
     queryFn: () =>
       api.activity(connection, {
         ...(transactionId ? { transactionId } : {}),
         limit,
+        offset,
         withoutSessions,
       }),
+    // The current page stays on screen while the next one loads.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -41,12 +52,20 @@ export function usePortfolio() {
   return useQuery(portfolioQueryOptions);
 }
 
-export function useActivity(
-  transactionId: string | null,
-  limit: number,
+export function useActivity({
+  transactionId,
+  limit,
+  offset = 0,
   withoutSessions = false,
-) {
-  return useQuery(activityQueryOptions(transactionId, limit, withoutSessions));
+}: {
+  transactionId: string | null;
+  limit: number;
+  offset?: number;
+  withoutSessions?: boolean;
+}) {
+  return useQuery(
+    activityQueryOptions(transactionId, limit, offset, withoutSessions),
+  );
 }
 
 export function useAccess() {

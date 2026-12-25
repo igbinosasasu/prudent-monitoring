@@ -10,7 +10,7 @@ import type { Primitive, Resolved } from "typia";
 
 import type {
   AccessEntry,
-  ActivityEntry,
+  ActivityPage,
   ActivityQuery,
 } from "../../../../../../apps/api/src/portfolio/portfolio.types";
 
@@ -46,7 +46,7 @@ export async function activity(
 }
 export namespace activity {
   export type Query = Resolved<ActivityQuery>;
-  export type Output = Primitive<Array<ActivityEntry>>;
+  export type Output = Primitive<ActivityPage>;
 
   export const METADATA = {
     method: "GET",

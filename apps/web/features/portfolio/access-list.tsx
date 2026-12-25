@@ -6,7 +6,7 @@ import { Card } from "@prudent/ui/components/card";
 import { DataTable } from "@prudent/ui/components/data-table";
 import { EmptyState } from "@prudent/ui/components/empty-state";
 import { ErrorState } from "@prudent/ui/components/error-state";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import { TableSkeleton } from "@prudent/ui/components/skeleton";
 import { formatDate } from "@prudent/ui/lib/format";
 import Link from "next/link";
 import { useAccess } from "./portfolio-queries";
@@ -15,14 +15,14 @@ import { useAccess } from "./portfolio-queries";
 export function AccessList() {
   const access = useAccess();
   if (access.isPending) {
-    return <Skeleton className="h-48 w-full rounded-card" />;
+    return <TableSkeleton rows={3} columns={3} />;
   }
   if (access.isError) {
     return (
       <Card>
         <ErrorState
           title="Access could not be loaded"
-          description="The connection to Prudent failed. Check your connection, then try again."
+          description="The connection to Prudent Monitoring failed. Check your connection, then try again."
           action={
             <Button variant="secondary" onClick={() => access.refetch()}>
               Try again

@@ -7,13 +7,19 @@ import { ErrorState } from "@prudent/ui/components/error-state";
 import { KeyValueList } from "@prudent/ui/components/key-value-list";
 import { MoneyFigure } from "@prudent/ui/components/money-figure";
 import { PageTab, PageTabs } from "@prudent/ui/components/page-tabs";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import {
+  DetailsSkeleton,
+  HeaderSkeleton,
+  Skeleton,
+  StatStripSkeleton,
+} from "@prudent/ui/components/skeleton";
 import { Stat, StatStrip } from "@prudent/ui/components/stat-strip";
 import {
   formatDate,
   formatPercent,
   formatTonnes,
 } from "@prudent/ui/lib/format";
+import { Lock, Pencil } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CoverMeter } from "@prudent/ui/components/cover-meter";
@@ -69,9 +75,17 @@ export function TransactionDetail({
   if (transaction.isPending) {
     return (
       <div className="flex flex-col gap-8" aria-busy="true">
-        <Skeleton className="h-10 w-72 rounded-inner" />
-        <Skeleton className="h-28 w-full rounded-card" />
-        <Skeleton className="h-64 w-full rounded-card" />
+        <HeaderSkeleton />
+        <StatStripSkeleton />
+        <div className="flex h-10 items-center gap-6 border-b">
+          {[0, 1, 2, 3].map((tab) => (
+            <Skeleton key={tab} className="h-4 w-20 rounded-inner" />
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <DetailsSkeleton rows={5} />
+          <DetailsSkeleton rows={5} />
+        </div>
       </div>
     );
   }
@@ -92,7 +106,7 @@ export function TransactionDetail({
       <Card>
         <ErrorState
           title="This transaction could not be loaded"
-          description="The connection to Prudent failed. Check your connection, then try again."
+          description="The connection to Prudent Monitoring failed. Check your connection, then try again."
           action={
             <Button variant="secondary" onClick={() => transaction.refetch()}>
               Try again
@@ -114,18 +128,40 @@ export function TransactionDetail({
       <header className="flex flex-col gap-2">
         <Link
           href={transactionsHref(portal)}
-          className="w-fit text-label text-muted-foreground hover:text-foreground"
+          className="-my-2.5 w-fit py-2.5 text-label text-muted-foreground hover:text-foreground"
         >
           Transactions
         </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-page-title">{detail.title}</h1>
-          <Badge variant="outline">{STATUS_LABELS[detail.status]}</Badge>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-page-title">{detail.title}</h1>
+              <Badge variant="outline">{STATUS_LABELS[detail.status]}</Badge>
+            </div>
+            <p className="text-body text-muted-foreground">
+              {detail.reference} · {detail.investee.name} ·{" "}
+              {detail.commodity.name} · {detail.location}
+            </p>
+          </div>
+          {portal === "prudent" &&
+            (detail.termsLocked ? (
+              <p className="flex max-w-xs items-center gap-2 text-caption text-muted-foreground">
+                <Lock aria-hidden className="size-4 shrink-0" />
+                Terms fixed: a report has been published.
+              </p>
+            ) : (
+              <Button
+                variant="secondary"
+                className="self-start"
+                render={
+                  <Link href={`/prudent/transactions/${detail.id}/edit`} />
+                }
+              >
+                <Pencil aria-hidden className="size-4" />
+                Edit terms
+              </Button>
+            ))}
         </div>
-        <p className="text-body text-muted-foreground">
-          {detail.reference} · {detail.investee.name} · {detail.commodity.name}{" "}
-          · {detail.location}
-        </p>
       </header>
 
       <StatStrip>

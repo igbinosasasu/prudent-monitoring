@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@prudent/ui/components/button";
-import { SidePanel } from "@prudent/ui/components/side-panel";
+import { Modal } from "@prudent/ui/components/modal";
 import { TextField } from "@prudent/ui/components/text-field";
 import { useState, type FormEvent } from "react";
 import { apiProblem } from "@/features/api-errors/api-problem";
@@ -101,7 +101,7 @@ export function OrganisationPanel({
   }
 
   return (
-    <SidePanel
+    <Modal
       open={open}
       onOpenChange={onOpenChange}
       title={editing ? `Edit ${editing.name}` : `Add an ${noun}`}
@@ -155,6 +155,6 @@ export function OrganisationPanel({
           />
         ))}
       </form>
-    </SidePanel>
+    </Modal>
   );
 }

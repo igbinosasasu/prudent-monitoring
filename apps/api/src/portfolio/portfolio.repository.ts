@@ -7,41 +7,57 @@ import {
   user,
   type DatabaseExecutor,
 } from "@prudent/db";
-import { and, asc, desc, eq, notLike } from "drizzle-orm";
+import { and, asc, count, desc, eq, notLike } from "drizzle-orm";
+
+type ActivityFilter = { transactionId?: string; withoutSessions: boolean };
+type Page = { limit: number; offset: number };
+
+function activityWhere(filter: ActivityFilter) {
+  return and(
+    filter.transactionId
+      ? eq(auditEvents.transactionId, filter.transactionId)
+      : undefined,
+    // auth.signed_in and auth.signed_out
+    filter.withoutSessions ? notLike(auditEvents.action, "auth.%") : undefined,
+  );
+}
 
 @Injectable()
 export class PortfolioRepository {
-  activity(
+  activity(executor: DatabaseExecutor, filter: ActivityFilter, page: Page) {
+    return (
+      executor
+        .select({
+          id: auditEvents.id,
+          action: auditEvents.action,
+          at: auditEvents.createdAt,
+          actor: user.name,
+          transactionId: transactions.id,
+          reference: transactions.reference,
+          title: transactions.title,
+          details: auditEvents.details,
+        })
+        .from(auditEvents)
+        .leftJoin(user, eq(user.id, auditEvents.actorId))
+        .leftJoin(transactions, eq(transactions.id, auditEvents.transactionId))
+        .where(activityWhere(filter))
+        // The id breaks ties, so events written in the same instant keep one
+        // order and never repeat or vanish between pages.
+        .orderBy(desc(auditEvents.createdAt), desc(auditEvents.id))
+        .limit(page.limit)
+        .offset(page.offset)
+    );
+  }
+
+  async activityCount(
     executor: DatabaseExecutor,
-    filter: { transactionId?: string; limit: number; withoutSessions: boolean },
-  ) {
-    return executor
-      .select({
-        id: auditEvents.id,
-        action: auditEvents.action,
-        at: auditEvents.createdAt,
-        actor: user.name,
-        transactionId: transactions.id,
-        reference: transactions.reference,
-        title: transactions.title,
-        details: auditEvents.details,
-      })
+    filter: ActivityFilter,
+  ): Promise<number> {
+    const [row] = await executor
+      .select({ total: count() })
       .from(auditEvents)
-      .leftJoin(user, eq(user.id, auditEvents.actorId))
-      .leftJoin(transactions, eq(transactions.id, auditEvents.transactionId))
-      .where(
-        and(
-          filter.transactionId
-            ? eq(auditEvents.transactionId, filter.transactionId)
-            : undefined,
-          // auth.signed_in and auth.signed_out
-          filter.withoutSessions
-            ? notLike(auditEvents.action, "auth.%")
-            : undefined,
-        ),
-      )
-      .orderBy(desc(auditEvents.createdAt))
-      .limit(filter.limit);
+      .where(activityWhere(filter));
+    return row?.total ?? 0;
   }
 
   /** Every investor with access to the investee's records, and on what terms. */

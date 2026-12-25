@@ -8,7 +8,7 @@ import {
 
 export type Organisation = Awaited<ReturnType<typeof api.organisations.read>>;
 export type OrganisationKind = Organisation["kind"];
-export type OrganisationDetails = api.organisations.update.Body;
+type OrganisationDetails = api.organisations.update.Body;
 
 const ORGANISATIONS_KEY = "/api/organisations";
 

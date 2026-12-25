@@ -6,7 +6,7 @@ import { Card } from "@prudent/ui/components/card";
 import { DataTable } from "@prudent/ui/components/data-table";
 import { EmptyState } from "@prudent/ui/components/empty-state";
 import { ErrorState } from "@prudent/ui/components/error-state";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import { TableSkeleton } from "@prudent/ui/components/skeleton";
 import { formatDate, formatTonnes } from "@prudent/ui/lib/format";
 import { Plus } from "lucide-react";
 import Link from "next/link";
@@ -36,14 +36,14 @@ export function MonitoringTab({
     ) : null;
 
   if (reports.isPending) {
-    return <Skeleton className="h-48 w-full rounded-card" />;
+    return <TableSkeleton rows={3} columns={4} />;
   }
   if (reports.isError) {
     return (
       <Card>
         <ErrorState
           title="Reports could not be loaded"
-          description="The connection to Prudent failed. Check your connection, then try again."
+          description="The connection to Prudent Monitoring failed. Check your connection, then try again."
           action={
             <Button variant="secondary" onClick={() => reports.refetch()}>
               Try again

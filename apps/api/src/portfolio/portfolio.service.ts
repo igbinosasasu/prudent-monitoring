@@ -6,7 +6,7 @@ import { RisksService } from "../risks/risks.service";
 import { TransactionsService } from "../transactions/transactions.service";
 import type {
   AccessEntry,
-  ActivityEntry,
+  ActivityPage,
   ActivityQuery,
   Portfolio,
   PortfolioAction,
@@ -106,13 +106,20 @@ export class PortfolioService {
     };
   }
 
-  async activity(query: ActivityQuery): Promise<ActivityEntry[]> {
-    const rows = await this.portfolio.activity(this.connection.db, {
+  async activity(query: ActivityQuery): Promise<ActivityPage> {
+    const filter = {
       transactionId: query.transactionId,
-      limit: query.limit ?? 200,
       withoutSessions: query.withoutSessions ?? false,
-    });
-    return rows.map((row) => ({
+    };
+    const db = this.connection.db;
+    const [rows, total] = await Promise.all([
+      this.portfolio.activity(db, filter, {
+        limit: query.limit ?? 200,
+        offset: query.offset ?? 0,
+      }),
+      this.portfolio.activityCount(db, filter),
+    ]);
+    const entries = rows.map((row) => ({
       id: row.id,
       action: row.action,
       at: row.at.toISOString(),
@@ -129,6 +136,7 @@ export class PortfolioService {
           : null,
       details: row.details,
     }));
+    return { entries, total };
   }
 
   async access(investeeId: string): Promise<AccessEntry[]> {

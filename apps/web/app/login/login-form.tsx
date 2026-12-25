@@ -2,6 +2,7 @@
 
 import { Button } from "@prudent/ui/components/button";
 import { Card } from "@prudent/ui/components/card";
+import { Logo } from "@prudent/ui/components/logo";
 import { TextField } from "@prudent/ui/components/text-field";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
 import { useQueryClient } from "@tanstack/react-query";
@@ -46,85 +47,117 @@ export function LoginForm() {
       setError(result.message);
       setPassword("");
     } catch {
-      setError("Prudent could not be reached. Check your connection.");
+      setError(
+        "Prudent Monitoring could not be reached. Check your connection.",
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-4 py-12">
-      <div className="flex items-center justify-between">
-        <span className="text-section-title">Prudent</span>
-        <ThemeSwitch />
-      </div>
+    <div className="grid min-h-dvh lg:grid-cols-[1fr_minmax(28rem,36rem)]">
+      <aside className="hidden flex-col justify-between bg-brand-muted p-12 lg:flex">
+        <Logo />
+        <div className="flex max-w-lg flex-col gap-4">
+          <p className="text-headline text-foreground">
+            Every financed trade, watched from purchase to repayment.
+          </p>
+          <ul className="flex flex-col gap-2 text-body text-muted-foreground">
+            <li>
+              Monitoring reports checked by a second person before anyone sees
+              them.
+            </li>
+            <li>
+              Stock valued at live market prices against what is still owed.
+            </li>
+            <li>
+              Alerts raised by the rules themselves, with Prudent&apos;s
+              recommendations.
+            </li>
+          </ul>
+        </div>
+        <p className="text-caption text-muted-foreground">
+          Demo data only. Every organisation and figure is fictional.
+        </p>
+      </aside>
+      <main className="mx-auto flex w-full max-w-md flex-col justify-center gap-6 px-4 py-12">
+        <div className="flex items-center justify-between">
+          <Logo className="lg:invisible" />
+          <ThemeSwitch />
+        </div>
 
-      <Card>
-        <form
-          className="flex flex-col gap-5"
-          onSubmit={handleSubmit}
-          noValidate
+        <Card>
+          <form
+            className="flex flex-col gap-5"
+            onSubmit={handleSubmit}
+            noValidate
+          >
+            <div className="flex flex-col gap-1">
+              <h1 className="text-page-title">Sign in</h1>
+              <p className="text-body text-muted-foreground">
+                Prudent Monitoring, for Prudent, its investors and investees.
+              </p>
+            </div>
+            <TextField
+              label="Email"
+              type="email"
+              name="email"
+              autoComplete="username"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+            <TextField
+              label="Password"
+              type="password"
+              name="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              error={error ?? undefined}
+            />
+            <Button
+              type="submit"
+              disabled={submitting || email === "" || password === ""}
+            >
+              {submitting ? "Signing in" : "Sign in"}
+            </Button>
+          </form>
+        </Card>
+
+        <section
+          className="flex flex-col gap-3"
+          aria-labelledby="demo-accounts"
         >
           <div className="flex flex-col gap-1">
-            <h1 className="text-page-title">Sign in</h1>
-            <p className="text-body text-muted-foreground">
-              Transaction monitoring for Prudent, its investors and investees.
+            <h2 id="demo-accounts" className="text-label">
+              Demo accounts
+            </h2>
+            <p className="text-caption text-muted-foreground">
+              Choose one to fill in its email, then enter the demo password.
             </p>
           </div>
-          <TextField
-            label="Email"
-            type="email"
-            name="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-          <TextField
-            label="Password"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            error={error ?? undefined}
-          />
-          <Button
-            type="submit"
-            disabled={submitting || email === "" || password === ""}
-          >
-            {submitting ? "Signing in" : "Sign in"}
-          </Button>
-        </form>
-      </Card>
-
-      <section className="flex flex-col gap-3" aria-labelledby="demo-accounts">
-        <div className="flex flex-col gap-1">
-          <h2 id="demo-accounts" className="text-label">
-            Demo accounts
-          </h2>
-          <p className="text-caption text-muted-foreground">
-            Choose one to fill in its email, then enter the demo password.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {DEMO_ACCOUNTS.map((account) => (
-            <Button
-              key={account.email}
-              type="button"
-              variant="secondary"
-              aria-pressed={email === account.email}
-              onClick={() => {
-                setEmail(account.email);
-                setError(null);
-              }}
-            >
-              {account.label}
-            </Button>
-          ))}
-        </div>
-      </section>
-    </main>
+          <div className="flex flex-wrap gap-2">
+            {DEMO_ACCOUNTS.map((account) => (
+              <Button
+                key={account.email}
+                type="button"
+                variant="secondary"
+                className="aria-pressed:bg-brand-muted aria-pressed:text-brand"
+                aria-pressed={email === account.email}
+                onClick={() => {
+                  setEmail(account.email);
+                  setError(null);
+                }}
+              >
+                {account.label}
+              </Button>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }

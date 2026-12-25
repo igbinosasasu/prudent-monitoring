@@ -15,6 +15,9 @@ import {
   formatTonnes,
 } from "@prudent/ui/lib/format";
 import { formatNaira } from "@prudent/ui/lib/money";
+import { Pagination, usePage } from "@prudent/ui/components/pagination";
+import { cn } from "@prudent/ui/lib/utils";
+import { CircleCheck, OctagonAlert, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
@@ -126,7 +129,7 @@ function LoadFailed({ retry }: { retry: () => void }) {
     <Card>
       <ErrorState
         title="Risks could not be loaded"
-        description="The connection to Prudent failed. Check your connection, then try again."
+        description="The connection to Prudent Monitoring failed. Check your connection, then try again."
         action={
           <Button variant="secondary" onClick={retry}>
             Try again
@@ -146,9 +149,7 @@ export function AlertList({
   transactionId: string;
 }) {
   const alerts = useAlerts(transactionId);
-  if (alerts.isPending) {
-    return <Skeleton className="h-40 w-full rounded-card" />;
-  }
+  if (alerts.isPending) return <AlertSkeleton cards={1} />;
   if (alerts.isError) return <LoadFailed retry={() => alerts.refetch()} />;
   if (alerts.data.length === 0) {
     return (
@@ -184,7 +185,12 @@ const EMPTY_ALERTS: Record<Portal, string> = {
 export function AllAlerts({ portal }: { portal: Portal }) {
   const alerts = useVisibleAlerts();
   if (alerts.isPending) {
-    return <Skeleton className="h-64 w-full rounded-card" />;
+    return (
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-6 w-28 rounded-inner" />
+        <AlertSkeleton cards={2} />
+      </div>
+    );
   }
   if (alerts.isError) return <LoadFailed retry={() => alerts.refetch()} />;
   if (alerts.data.length === 0) {
@@ -224,6 +230,8 @@ export function AllAlerts({ portal }: { portal: Portal }) {
   );
 }
 
+const ALERTS_PER_PAGE = 10;
+
 function AlertGroup({
   title,
   empty,
@@ -233,6 +241,7 @@ function AlertGroup({
   empty: string;
   children: ReactNode[];
 }) {
+  const page = usePage(children, ALERTS_PER_PAGE);
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-section-title">{title}</h2>
@@ -240,14 +249,67 @@ function AlertGroup({
         <p className="text-body text-muted-foreground">{empty}</p>
       ) : (
         <ul className="flex flex-col gap-4">
-          {children.map((child, index) => (
+          {page.rows.map((child, index) => (
             <li key={index}>{child}</li>
           ))}
         </ul>
       )}
+      <Pagination
+        page={page.page}
+        pageSize={ALERTS_PER_PAGE}
+        total={children.length}
+        onPageChange={page.setPage}
+        label={title}
+      />
     </section>
   );
 }
+
+/** Alert cards as they will appear: icon, title, a sentence and figures. */
+function AlertSkeleton({ cards }: { cards: number }) {
+  return (
+    <div aria-busy="true" className="flex flex-col gap-4">
+      {Array.from({ length: cards }, (_, card) => (
+        <div
+          key={card}
+          className="flex flex-col gap-4 rounded-card bg-card p-5 shadow-card sm:p-6"
+        >
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-9 rounded-full" />
+            <Skeleton className="h-6 w-48 rounded-inner" />
+            <Skeleton className="h-6 w-16 rounded-full" />
+          </div>
+          <Skeleton className="h-4 w-full max-w-xl rounded-inner" />
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2].map((row) => (
+              <div key={row} className="flex justify-between gap-6">
+                <Skeleton className="h-4 w-32 rounded-inner" />
+                <Skeleton className="h-4 w-24 rounded-inner" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// The tinted icon repeats what the badge says, so severity reads at a glance
+// down a long list; the badge keeps it in words.
+const TONES = {
+  critical: {
+    icon: "bg-destructive-muted text-destructive",
+    Icon: OctagonAlert,
+  },
+  warning: {
+    icon: "bg-warning-muted text-warning",
+    Icon: TriangleAlert,
+  },
+  resolved: {
+    icon: "bg-success-muted text-success",
+    Icon: CircleCheck,
+  },
+} as const;
 
 function AlertCard({
   alert,
@@ -259,10 +321,20 @@ function AlertCard({
   showTransaction?: boolean;
 }) {
   const transactionHref = `/${portal}/transactions/${alert.transaction.id}`;
+  const tone = TONES[alert.status === "open" ? alert.severity : "resolved"];
   return (
     <Card>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-3">
+          <span
+            aria-hidden
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-full",
+              tone.icon,
+            )}
+          >
+            <tone.Icon className="size-[18px]" />
+          </span>
           <h3 className="text-section-title">{TITLES[alert.figures.kind]}</h3>
           {alert.status === "open" ? (
             <Badge
@@ -273,13 +345,13 @@ function AlertCard({
               {alert.severity === "critical" ? "Critical" : "Warning"}
             </Badge>
           ) : (
-            <Badge variant="outline">Resolved</Badge>
+            <Badge variant="success">Resolved</Badge>
           )}
         </div>
         {showTransaction && (
           <Link
             href={`${transactionHref}?tab=risks`}
-            className="w-fit text-label text-brand hover:underline"
+            className="-my-2.5 w-fit py-2.5 text-label text-brand hover:underline"
           >
             {alert.transaction.reference} · {alert.transaction.title}
           </Link>
@@ -293,7 +365,7 @@ function AlertCard({
           )}
           {alert.reportVersion && (
             <Link
-              className="text-brand hover:underline"
+              className="-my-2.5 py-2.5 text-brand hover:underline"
               href={`${transactionHref}/reports/${alert.reportVersion.reportId}?version=${alert.reportVersion.version}`}
             >
               From report version {alert.reportVersion.version}

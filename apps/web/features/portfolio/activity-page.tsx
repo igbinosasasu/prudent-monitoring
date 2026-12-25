@@ -1,13 +1,13 @@
 "use client";
 
-import { SelectField } from "@prudent/ui/components/text-field";
+import { SelectField } from "@prudent/ui/components/select";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTransactions } from "@/features/transactions/transactions-queries";
 import { ActivityList } from "./activity-list";
 
 const ALL = "all";
 
-/** The newest 200 events, narrowed to one transaction through ?transaction=. */
+/** Every event, 20 to a page, narrowed to one transaction through ?transaction=. */
 export function ActivityPage() {
   const router = useRouter();
   const pathname = usePathname();
@@ -28,17 +28,21 @@ export function ActivityPage() {
             })),
           ]}
           value={transactionId ?? ALL}
-          onChange={(event) =>
+          onValueChange={(value) =>
             router.replace(
-              event.target.value === ALL
-                ? pathname
-                : `${pathname}?transaction=${event.target.value}`,
+              value === ALL ? pathname : `${pathname}?transaction=${value}`,
               { scroll: false },
             )
           }
         />
       </div>
-      <ActivityList transactionId={transactionId} limit={200} />
+      {/* Keyed so a new filter starts again at the first page. */}
+      <ActivityList
+        key={transactionId ?? "all"}
+        transactionId={transactionId}
+        pageSize={16}
+        paged
+      />
     </div>
   );
 }

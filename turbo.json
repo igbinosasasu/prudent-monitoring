@@ -19,7 +19,10 @@
     "STORAGE_BUCKET",
     "STORAGE_REGION",
     "STORAGE_ACCESS_KEY_ID",
-    "STORAGE_SECRET_ACCESS_KEY"
+    "STORAGE_SECRET_ACCESS_KEY",
+    "E2E_DATABASE_URL",
+    "NEXT_DIST_DIR",
+    "CI"
   ],
   "tasks": {
     "build": {

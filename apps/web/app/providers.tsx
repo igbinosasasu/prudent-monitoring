@@ -2,6 +2,7 @@
 
 import { HttpError } from "@prudent/api-client";
 import { ThemeProvider } from "@prudent/ui/components/theme-provider";
+import { Toaster } from "@prudent/ui/components/toaster";
 import {
   MutationCache,
   QueryCache,
@@ -46,7 +47,9 @@ export function Providers({
 
   return (
     <ThemeProvider nonce={nonce}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <Toaster>{children}</Toaster>
+      </QueryClientProvider>
     </ThemeProvider>
   );
 }

@@ -2,7 +2,7 @@
 
 import { Card } from "@prudent/ui/components/card";
 import { DataTable } from "@prudent/ui/components/data-table";
-import { Skeleton } from "@prudent/ui/components/skeleton";
+import { TableSkeleton } from "@prudent/ui/components/skeleton";
 import { formatDate } from "@prudent/ui/lib/format";
 import Link from "next/link";
 import { ReportStatus } from "./report-status";
@@ -12,7 +12,7 @@ import { useAwaitingVerification } from "./reports-queries";
 export function AwaitingVerification() {
   const awaiting = useAwaitingVerification();
   if (awaiting.isPending) {
-    return <Skeleton className="h-32 w-full rounded-card" />;
+    return <TableSkeleton rows={2} columns={3} />;
   }
   if (awaiting.isError) {
     return (

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PortalShell } from "@/features/session/portal-shell";
-import { requirePortal } from "@/features/session/session";
+import { requirePortal, sidebarCollapsed } from "@/features/session/session";
 
 export default async function InvestorLayout({
   children,
@@ -9,7 +9,11 @@ export default async function InvestorLayout({
 }) {
   const user = await requirePortal("investor");
   return (
-    <PortalShell portal="investor" user={user}>
+    <PortalShell
+      portal="investor"
+      user={user}
+      sidebarCollapsed={await sidebarCollapsed()}
+    >
       {children}
     </PortalShell>
   );

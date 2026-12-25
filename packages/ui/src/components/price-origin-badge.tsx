@@ -20,7 +20,21 @@ export function PriceOriginBadge({
 }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <Badge variant="outline">{ORIGIN_LABELS[origin]}</Badge>
+      {origin === "live" ? (
+        <Badge variant="success" className="gap-1.5">
+          {/* A pulse, like a signal, for a price that updates by itself. It
+              stops for people who ask for less motion. */}
+          <span aria-hidden className="relative flex size-2">
+            <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />
+            <span className="relative size-2 rounded-full bg-success" />
+          </span>
+          {ORIGIN_LABELS[origin]}
+        </Badge>
+      ) : (
+        <Badge variant={origin === "recorded" ? "info" : "outline"}>
+          {ORIGIN_LABELS[origin]}
+        </Badge>
+      )}
       <span className="text-caption text-muted-foreground">
         {source}, {age}
       </span>

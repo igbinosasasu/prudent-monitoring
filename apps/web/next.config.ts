@@ -11,6 +11,9 @@ if (process.env.VERCEL && !process.env.API_URL) {
 const apiUrl = process.env.API_URL ?? "http://localhost:3001";
 
 const nextConfig: NextConfig = {
+  // The end-to-end run builds into its own folder, so its build, which points
+  // at its own API, never replaces the one a developer is running.
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
   transpilePackages: ["@prudent/ui", "@prudent/api-client"],
   agentRules: false,
   // The default bottom-left badge covers the theme switch at the foot of the sidebar.

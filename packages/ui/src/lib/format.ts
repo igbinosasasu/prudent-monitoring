@@ -19,6 +19,12 @@ export function formatDate(isoDate: string): string {
   return `${Number(day)} ${MONTHS[Number(month) - 1] ?? ""} ${year}`;
 }
 
+/** "2026-11-30" as "Nov 2026", for monthly figures. */
+export function formatMonth(isoDate: string): string {
+  const [year, month] = isoDate.split("-");
+  return `${MONTHS[Number(month) - 1] ?? ""} ${year}`;
+}
+
 /** Whole kilograms as tonnes, "500,000" kg as "500 t" and 500 kg as "0.5 t". */
 export function formatTonnes(kg: number): string {
   const whole = Math.trunc(kg / 1000).toLocaleString("en-NG");

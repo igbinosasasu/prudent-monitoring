@@ -7,6 +7,7 @@ import {
   useSidebarCollapsed,
 } from "@prudent/ui/components/app-shell";
 import { Button } from "@prudent/ui/components/button";
+import { Logo, LogoMark } from "@prudent/ui/components/logo";
 import { ThemeSwitch } from "@prudent/ui/components/theme-switch";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -116,18 +117,22 @@ function isCurrent(link: NavLink, pathname: string): boolean {
 export function PortalShell({
   portal,
   user,
+  sidebarCollapsed,
   children,
 }: {
   portal: Portal;
   user: CurrentUser;
+  sidebarCollapsed: boolean;
   children: ReactNode;
 }) {
   const pathname = usePathname();
 
   return (
     <AppShell
-      productName="Prudent"
-      productMark="P"
+      productName="Prudent Monitoring"
+      logo={<Logo />}
+      mark={<LogoMark />}
+      initialCollapsed={sidebarCollapsed}
       navigation={navigationFor(portal).map((link) => (
         <NavItem
           key={link.href}

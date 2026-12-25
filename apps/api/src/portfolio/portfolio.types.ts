@@ -49,8 +49,16 @@ export interface Portfolio {
 export interface ActivityQuery {
   transactionId?: string & tags.Format<"uuid">;
   limit?: number & tags.Type<"int32"> & tags.Minimum<1> & tags.Maximum<200>;
+  /** How many of the newest events to skip, for later pages. */
+  offset?: number & tags.Type<"int32"> & tags.Minimum<0>;
   /** Leaves out sign-ins and sign-outs, which would crowd a short list. */
   withoutSessions?: boolean;
+}
+
+/** One page of the audit trail, with how many events match in all. */
+export interface ActivityPage {
+  entries: ActivityEntry[];
+  total: number;
 }
 
 export interface ActivityEntry {

@@ -84,7 +84,7 @@
   --scrim: rgb(20 22 26 / 0.32);
   --border: #e6e5e1;
   --input: #8a8d94;
-  --primary: #14161a;
+  --primary: #2447b8;
   --primary-foreground: #ffffff;
   --brand: #2447b8;
   --brand-muted: #e8edfb;
@@ -110,8 +110,8 @@
   --scrim: rgb(0 0 0 / 0.6);
   --border: #2a2d33;
   --input: #686e79;
-  --primary: #f2f2f0;
-  --primary-foreground: #14161a;
+  --primary: #8fa9ff;
+  --primary-foreground: #0e0f11;
   --brand: #8fa9ff;
   --brand-muted: #18213d;
   --success: #6fd3a4;

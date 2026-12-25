@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { PortalShell } from "@/features/session/portal-shell";
-import { requirePortal } from "@/features/session/session";
+import { requirePortal, sidebarCollapsed } from "@/features/session/session";
 
 export default async function PrudentLayout({
   children,
@@ -9,7 +9,11 @@ export default async function PrudentLayout({
 }) {
   const user = await requirePortal("prudent");
   return (
-    <PortalShell portal="prudent" user={user}>
+    <PortalShell
+      portal="prudent"
+      user={user}
+      sidebarCollapsed={await sidebarCollapsed()}
+    >
       {children}
     </PortalShell>
   );

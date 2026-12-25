@@ -42,7 +42,7 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
         </Tooltip.Trigger>
         <Tooltip.Portal>
           <Tooltip.Positioner side="right" sideOffset={10}>
-            <Tooltip.Popup className="rounded-full bg-primary px-3 py-1.5 text-caption text-primary-foreground shadow-raised">
+            <Tooltip.Popup className="rounded-full bg-foreground px-3 py-1.5 text-caption text-background shadow-raised">
               Toggle theme (D)
             </Tooltip.Popup>
           </Tooltip.Positioner>
@@ -81,13 +81,13 @@ export function ThemeSwitch({ compact = false }: { compact?: boolean }) {
         </Tooltip.Trigger>
         <Tooltip.Portal>
           <Tooltip.Positioner sideOffset={8}>
-            <Tooltip.Popup className="rounded-full bg-primary px-3 py-1.5 text-caption text-primary-foreground shadow-raised">
+            <Tooltip.Popup className="rounded-full bg-foreground px-3 py-1.5 text-caption text-background shadow-raised">
               Toggle theme (D)
             </Tooltip.Popup>
           </Tooltip.Positioner>
         </Tooltip.Portal>
       </Tooltip.Root>
-      <kbd className="hidden h-6 min-w-6 items-center justify-center rounded-md bg-secondary px-1.5 font-sans text-caption text-muted-foreground lg:inline-flex">
+      <kbd className="hidden h-6 min-w-6 items-center justify-center rounded-md bg-secondary px-1.5 font-sans text-caption text-muted-foreground">
         D
       </kbd>
     </div>
