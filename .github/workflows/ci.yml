@@ -1,6 +1,10 @@
 name: CI
 
-on: push
+# workflow_dispatch adds "Run workflow" to the Actions tab, so a run can be
+# started without a commit, as the first one had to be.
+on:
+  push:
+  workflow_dispatch:
 
 jobs:
   check:
