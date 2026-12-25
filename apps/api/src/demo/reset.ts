@@ -1,7 +1,6 @@
 import { createDatabase, readEnv } from "@prudent/db";
 import { rebuildDatabase, seed } from "@prudent/db/setup";
-import { rm } from "node:fs/promises";
-import { resolve } from "node:path";
+import { createStorage } from "@prudent/storage";
 import { loadConfig } from "../config";
 import { runDemoSeed } from "./demo-app";
 
@@ -21,14 +20,9 @@ async function main(): Promise<void> {
   } finally {
     await pool.end();
   }
-  // Evidence from the old rows would otherwise stay on disk with nothing
-  // pointing at it.
-  if (config.storage.driver === "local") {
-    await rm(resolve(config.storage.directory, "evidence"), {
-      recursive: true,
-      force: true,
-    });
-  }
+  // Evidence from the old rows would otherwise stay on disk or in the bucket
+  // with nothing pointing at it.
+  await createStorage(config.storage).removeAll();
   await runDemoSeed();
 }
 

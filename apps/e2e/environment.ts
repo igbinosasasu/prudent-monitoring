@@ -25,5 +25,10 @@ export function apiEnvironment(): Record<string, string> {
     STORAGE_DRIVER: "local",
     STORAGE_DIR: E2E.storageDir,
     SEED_PASSWORD: E2E.password,
+    // Every outside call goes to a closed local port, so each run proves the
+    // flow works while the price services are down.
+    NODE_USE_ENV_PROXY: "1",
+    HTTPS_PROXY: "http://127.0.0.1:9",
+    HTTP_PROXY: "http://127.0.0.1:9",
   };
 }

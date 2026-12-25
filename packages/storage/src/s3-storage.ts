@@ -1,10 +1,16 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import { assertStorageKey, type EvidenceStorage } from "./evidence-storage.js";
+import {
+  assertStorageKey,
+  EVIDENCE_PREFIX,
+  type EvidenceStorage,
+} from "./evidence-storage.js";
 
 export interface S3Settings {
   endpoint: string;
@@ -17,8 +23,17 @@ export interface S3Settings {
 /** The part of the S3 client this driver uses, so tests can stand in for it. */
 export interface ObjectClient {
   send(
-    command: PutObjectCommand | GetObjectCommand | DeleteObjectCommand,
-  ): Promise<{ Body?: { transformToByteArray(): Promise<Uint8Array> } }>;
+    command:
+      | PutObjectCommand
+      | GetObjectCommand
+      | DeleteObjectCommand
+      | ListObjectsV2Command
+      | DeleteObjectsCommand,
+  ): Promise<{
+    Body?: { transformToByteArray(): Promise<Uint8Array> };
+    Contents?: { Key?: string }[];
+    NextContinuationToken?: string;
+  }>;
 }
 
 /** Any S3-compatible bucket; Cloudflare R2 in production. */
@@ -59,6 +74,32 @@ export function s3Storage(
     async remove(key) {
       assertStorageKey(key);
       await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    },
+    async removeAll() {
+      // A listing returns at most 1,000 keys, which is also the most one
+      // batch delete accepts, so each page is deleted as it arrives.
+      let token: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({
+            Bucket: bucket,
+            Prefix: EVIDENCE_PREFIX,
+            ContinuationToken: token,
+          }),
+        );
+        const keys = (page.Contents ?? []).flatMap((object) =>
+          object.Key ? [{ Key: object.Key }] : [],
+        );
+        if (keys.length > 0) {
+          await client.send(
+            new DeleteObjectsCommand({
+              Bucket: bucket,
+              Delete: { Objects: keys, Quiet: true },
+            }),
+          );
+        }
+        token = page.NextContinuationToken;
+      } while (token);
     },
   };
 }

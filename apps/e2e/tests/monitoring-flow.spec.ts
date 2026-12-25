@@ -186,7 +186,7 @@ test("a transaction from creation to repayment, seen by each party", async ({
     await investorA.waitForURL(/\/login$/);
     await signIn(investorA, "investor.b@capital.example");
     await expect(
-      investorA.getByText("Meridian lithium ore").first(),
+      investorA.getByText("Meridian lithium, Nasarawa").first(),
     ).toBeVisible();
     await expect(investorA.getByText(TITLE)).toHaveCount(0);
     await expect(investorA.getByText(/Alpha|Horizon/)).toHaveCount(0);

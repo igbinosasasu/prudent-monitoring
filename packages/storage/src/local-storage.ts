@@ -1,6 +1,10 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { assertStorageKey, type EvidenceStorage } from "./evidence-storage.js";
+import {
+  assertStorageKey,
+  EVIDENCE_PREFIX,
+  type EvidenceStorage,
+} from "./evidence-storage.js";
 
 /** Files on the API's own disk, for development and tests. */
 export function localStorage(directory: string): EvidenceStorage {
@@ -21,6 +25,9 @@ export function localStorage(directory: string): EvidenceStorage {
     },
     async remove(key) {
       await rm(pathOf(key), { force: true });
+    },
+    async removeAll() {
+      await rm(join(root, EVIDENCE_PREFIX), { recursive: true, force: true });
     },
   };
 }

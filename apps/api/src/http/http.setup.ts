@@ -6,7 +6,8 @@ import { AUTH_BASE_PATH, SERVED_AUTH_PATHS, type Auth } from "../auth/auth";
 import { configureApp } from "../app.setup";
 import type { AppConfig } from "../config";
 
-// JSON bodies are small forms. File uploads will get their own route and limit.
+// JSON bodies are small forms. Evidence files are multipart, read by the
+// upload route with its own size limit, so this limit never applies to them.
 const JSON_BODY_LIMIT = "100kb";
 
 /** Everything between the network and the routes, in the order it runs. */

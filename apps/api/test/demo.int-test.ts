@@ -111,7 +111,7 @@ describe("demo data", () => {
     expect(cover.get("Alpha sesame, harvest season")).toMatchObject({
       coverHundredths: 140,
     });
-    expect(cover.get("Meridian lithium ore, Nasarawa")).toMatchObject({
+    expect(cover.get("Meridian lithium, Nasarawa")).toMatchObject({
       coverHundredths: 139,
     });
   });

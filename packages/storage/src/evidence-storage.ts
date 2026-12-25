@@ -4,7 +4,11 @@ export interface EvidenceStorage {
   get(key: string): Promise<Uint8Array>;
   /** Removing a key that is already gone is not an error. */
   remove(key: string): Promise<void>;
+  /** Deletes every evidence file. Only the demo reset calls it. */
+  removeAll(): Promise<void>;
 }
+
+export const EVIDENCE_PREFIX = "evidence/";
 
 // Keys are made by the API, never taken from a request. Checking the shape
 // anyway means a bug can never turn into a path outside the storage area.

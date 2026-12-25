@@ -1,24 +1,24 @@
 # Prudent Monitoring: technical overview
 
-Prudent Monitoring lets Prudent record investor-financed transactions for
-investees, publish verified monitoring reports, raise risk alerts by rule, and
-show each investor and investee only what concerns them, with live market
-prices beside the figures.
+I built Prudent Monitoring so Prudent can record investor-financed
+transactions for its investees, publish verified monitoring reports, raise
+risk alerts by rule, and show each investor and investee only what concerns
+them, with live market prices beside the figures.
 
 ## Stack and architecture
 
-| Part           | Choice                                                                                 |
-| -------------- | -------------------------------------------------------------------------------------- |
-| Workspace      | pnpm and Turborepo, TypeScript strict throughout                                       |
-| API            | NestJS 11 with Nestia: typed routes, typia validation at the edge                      |
-| Database       | PostgreSQL 18, Drizzle ORM, migrations written and reviewed as SQL                     |
-| Sign-in        | Better Auth 1.7.32, cookie sessions                                                    |
-| Web            | Next.js 16 App Router, TanStack Query, Tailwind 4, Base UI, Recharts                   |
-| Shared code    | `packages/domain` (business rules), `db`, `ui`, `api-client`, `market-data`, `storage` |
-| Tests          | Vitest (unit, database, API integration), Playwright (end to end)                      |
-| Hosting (plan) | API on Railway, web on Vercel; see `docs/deployment.md`                                |
+| Part        | Choice                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------- |
+| Workspace   | pnpm and Turborepo, TypeScript strict throughout                                       |
+| API         | NestJS 11 with Nestia: typed routes, typia validation at the edge                      |
+| Database    | PostgreSQL 18, Drizzle ORM, migrations written and reviewed as SQL                     |
+| Sign-in     | Better Auth 1.7.32, cookie sessions                                                    |
+| Web         | Next.js 16 App Router, TanStack Query, Tailwind 4, Base UI, Recharts                   |
+| Shared code | `packages/domain` (business rules), `db`, `ui`, `api-client`, `market-data`, `storage` |
+| Tests       | Vitest (unit, database, API integration), Playwright (end to end)                      |
+| Hosting     | API and PostgreSQL on Railway, web on Vercel, evidence in Cloudflare R2                |
 
-The business rules live in `packages/domain` as pure functions with no
+I kept the business rules in `packages/domain` as pure functions with no
 framework: exposure, stock cover, procurement shortfall, milestone state,
 report permissions, risk breaches, price conversion. The API's controllers
 handle HTTP, services coordinate and repositories query; the web app imports
@@ -29,7 +29,7 @@ The web app reaches the API on its own origin through a rewrite, so the
 session cookie is first-party. Server components check the session before a
 portal renders; the API still checks every request.
 
-Three records hold the main choices:
+Three short records explain the main choices:
 [money as whole numbers](decisions/0001-money-as-whole-numbers.md),
 [report versions and verification](decisions/0002-report-versions-and-verification.md)
 and [access control](decisions/0003-access-control.md).
@@ -51,9 +51,9 @@ and [access control](decisions/0003-access-control.md).
   (60 days for soybeans, because the IMF publishes about two weeks after a
   month ends).
 - **Sesame and lithium are simulated** in the demo and can be recorded by
-  Prudent by hand. No free public sesame feed was found. The IMF does publish
-  a lithium price, but for 99% pure metal, not the ore in Meridian's deal, so
-  using it would make stock cover badly wrong.
+  Prudent by hand. I found no free public sesame feed. The IMF does publish
+  a lithium price, but for 99% pure metal, not the product in Meridian's
+  deal, so using it would make stock cover badly wrong.
 - Market figures on each transaction: estimated margin against the
   procurement price, and for Prudent the break-even price and the room above
   it. Stock cover (unsold stock at market price against what is owed) raises
@@ -61,31 +61,30 @@ and [access control](decisions/0003-access-control.md).
 
 ## AI tools and how they helped
 
-AI drafted most of the code. Sasu set the direction, reviewed the work and
-approved every decision; the build log records who proposed each choice and
-who decided it.
+AI proposed most of the options and wrote most of the code. I set the
+direction, answered its questions, tested the app, and approved its choices,
+some of them after they were built.
 
-- **Claude (a planning chat)** turned the brief into phase prompts, checked
-  package versions and the terms of the price sources, and reviewed each
-  phase.
-- **Claude Code** wrote the code, tests and documents phase by phase from
-  those prompts. Before each phase it listed the open questions with options
-  and a recommendation, and built only after Sasu answered. It checked its own
-  work by running the full checks, driving a headless browser through every
-  page as each role at phone and desktop widths, and reading library source
-  rather than relying on memory. Examples from the log: it found that typia's
-  default validation let extra fields through and switched to strict mode; it
-  read Better Auth's source to replace a path filter that matched exact
-  strings; its own tests caught a CHECK that passes on NULL and a Lagos date
-  bug just after midnight.
-- AI also made mistakes that review caught, such as asking about prices that
-  already existed in the schema, and running a stale API during Sasu's live
-  test. Both are in the log.
+- **Claude, in a planning chat**: I used it to turn the brief into a prompt
+  for each phase, to check package versions and the terms of the price
+  sources, and to review each phase before I merged it.
+- **Claude Code** wrote the code, tests and documents from those prompts. It
+  usually listed open questions with options and a recommendation; I answered
+  them, sometimes before the work and sometimes after seeing it built. It
+  checked its own work by running the full test suite, driving a headless
+  browser through every page as each role at phone and desktop widths, and
+  reading library source instead of relying on memory. In that way it found
+  that typia's default validation let extra fields through, that a Better
+  Auth path filter matched exact strings only, that a CHECK constraint passed
+  on NULL, and a Lagos date bug just after midnight.
+- **My own testing** found what the checks did not: pages failing while an
+  old API build was still running, and design details I asked it to change, such as
+  the notification style, the live-price badge and the alert cards. I also
+  tried evidence uploads and downloads against Cloudflare R2 myself.
 
 ## Hours
 
-**[Gap for Sasu: actual working hours, from the build log's Hours table,
-confirmed by Sasu.]**
+**[Gap: my working hours.]**
 
 ## Key decisions and trade-offs
 
@@ -104,14 +103,15 @@ confirmed by Sasu.]**
 - **Prices converted when read**: the stored figure is always the source's
   own, at the cost of showing an old month's dollar price at today's rate
   (the page names the rate and date).
-- **A small shared UI kit** on Base UI with our tokens: one modal that becomes
+- **A small shared UI kit** on Base UI with my design tokens: one modal that becomes
   a bottom sheet on phones, one select, one date picker, one paged table, one
   chart.
 
 ## Known limitations
 
 - Not deployed yet; the deployment steps follow the providers' documents but
-  have not been run. The S3 driver for evidence has not run against real R2.
+  have not been run. Evidence uploads and downloads have worked against R2
+  from a local API.
 - The IMF lags a month, so the soybean price is usually 25 to 60 days old.
 - Refresh failures appear only in the API log, not on a page.
 - The hourly risk check runs inside the API; if it is down, the check waits.
@@ -119,8 +119,9 @@ confirmed by Sasu.]**
   thousands.
 - Recommendations can be completed but not edited or deleted; a recorded price
   cannot be edited, only followed by a newer one.
-- The sign-in limit is kept in memory per instance, and the client address
-  header must be confirmed against the hosts.
+- The sign-in limit is kept in memory per instance. It counts by the address
+  Vercel passes in `x-vercel-forwarded-for`; someone calling the Railway
+  address directly can fake that header and get a fresh limit for each value.
 - IMF data may not be reused commercially without permission.
 
 ## What production would need

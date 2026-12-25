@@ -242,9 +242,9 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
     investee: "Meridian Minerals",
     investor: "Investor B",
     commodity: "lithium",
-    title: "Meridian lithium ore, Nasarawa",
+    title: "Meridian lithium, Nasarawa",
     activity:
-      "Buy lithium ore from licensed artisanal miners in Nasarawa, grade it at the company yard and sell to processors.",
+      "Buy lithium from licensed artisanal miners in Nasarawa, grade it at the company yard and sell to processors.",
     location: "Nasarawa",
     principalMillions: 60,
     plannedTonnes: 60,
@@ -252,14 +252,14 @@ export async function seedDemo(app: INestApplicationContext): Promise<void> {
     projectedSaleNaira: 1_350_000,
     milestones: [
       { title: "Grading equipment installed", dueOn: day(25) },
-      { title: "All ore sold to processors", dueOn: day(170) },
+      { title: "All lithium sold to processors", dueOn: day(170) },
     ],
   });
   const meridianReport = await reports.create(analyst, meridian.id, {
     title: "Nasarawa yard visit",
     visitedOn: day(-6),
     findings:
-      "58 tonnes of graded ore at the yard, with weighbridge tickets for each delivery. Grading on schedule.",
+      "58 tonnes of graded lithium at the yard, with weighbridge tickets for each delivery. Grading on schedule.",
     procuredVolumeKg: 58_000,
     soldVolumeKg: 0,
     milestones: [],

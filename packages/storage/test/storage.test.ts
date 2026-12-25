@@ -1,6 +1,8 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
 } from "@aws-sdk/client-s3";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
@@ -70,6 +72,15 @@ describe("local storage", () => {
     expect(await readdir(join(directory, "evidence"))).toEqual([]);
   });
 
+  it("removes every evidence file at once", async () => {
+    directory = await mkdtemp(join(tmpdir(), "evidence-"));
+    const storage = localStorage(directory);
+    await storage.put(KEY, bytes, "application/pdf");
+    await storage.removeAll();
+    await storage.removeAll();
+    expect(await readdir(directory)).toEqual([]);
+  });
+
   it("refuses a key that could leave the storage directory", async () => {
     directory = await mkdtemp(join(tmpdir(), "evidence-"));
     await expect(
@@ -114,6 +125,40 @@ describe("S3 storage", () => {
     });
     expect(get).toBeInstanceOf(GetObjectCommand);
     expect(remove).toBeInstanceOf(DeleteObjectCommand);
+  });
+
+  it("removes every evidence object, one listed page at a time", async () => {
+    const sent: unknown[] = [];
+    const pages = [
+      {
+        Contents: [{ Key: KEY }, { Key: "evidence/second" }],
+        NextContinuationToken: "next",
+      },
+      { Contents: [] },
+    ];
+    const client: ObjectClient = {
+      send: (command) => {
+        sent.push(command);
+        return Promise.resolve(
+          command instanceof ListObjectsV2Command ? (pages.shift() ?? {}) : {},
+        );
+      },
+    };
+    await s3Storage(settings, client).removeAll();
+
+    const [firstList, batchDelete, secondList] = sent;
+    expect(sent).toHaveLength(3);
+    expect(firstList).toMatchObject({
+      input: { Bucket: "evidence", Prefix: "evidence/" },
+    });
+    expect(batchDelete).toBeInstanceOf(DeleteObjectsCommand);
+    expect(batchDelete).toMatchObject({
+      input: {
+        Bucket: "evidence",
+        Delete: { Objects: [{ Key: KEY }, { Key: "evidence/second" }] },
+      },
+    });
+    expect(secondList).toMatchObject({ input: { ContinuationToken: "next" } });
   });
 
   it("fails clearly when an object has no body", async () => {

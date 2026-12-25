@@ -1,6 +1,7 @@
 # Deployment
 
-The API runs on Railway and the web app on Vercel. Both deploy from `main`.
+The API and PostgreSQL run on Railway, the web app on Vercel and evidence files
+in Cloudflare R2. Railway and Vercel deploy from `main`.
 The web app forwards `/api/*` to the API, so the browser only ever talks to the
 Vercel domain and session cookies stay first-party.
 
@@ -26,6 +27,8 @@ set in the dashboard.
    /apps/api/**
    /packages/domain/**
    /packages/db/**
+   /packages/storage/**
+   /packages/market-data/**
    /packages/config/**
    /package.json
    /pnpm-lock.yaml
@@ -38,16 +41,25 @@ set in the dashboard.
    fails, the deploy stops and the previous version keeps serving.
 6. **Settings, Deploy**: Custom Start Command `pnpm --filter @prudent/api start`.
 7. **Settings, Deploy**: Healthcheck Path `/api/health`.
-8. **Variables**:
+8. **Variables**, each with where its value comes from:
 
-   | Name                    | Value                                                                      |
-   | ----------------------- | -------------------------------------------------------------------------- |
-   | `RAILPACK_NODE_VERSION` | `24`                                                                       |
-   | `DATABASE_URL`          | `${{Postgres.DATABASE_URL}}`, from the PostgreSQL service                  |
-   | `WEB_ORIGIN`            | The Vercel address, for example `https://prudent.vercel.app`, with no path |
-   | `BETTER_AUTH_SECRET`    | 32 or more random characters: `openssl rand -base64 32`                    |
-   | `CLIENT_IP_HEADER`      | `x-forwarded-for` (see below)                                              |
-   | `SEED_PASSWORD`         | 12 or more characters, only while seeding (see step 10)                    |
+   | Name                        | Value, and where it comes from                                                 |
+   | --------------------------- | ------------------------------------------------------------------------------ |
+   | `RAILPACK_NODE_VERSION`     | `24`, matching `.nvmrc`                                                        |
+   | `DATABASE_URL`              | `${{Postgres.DATABASE_URL}}`, a reference to the PostgreSQL service's variable |
+   | `WEB_ORIGIN`                | The Vercel production address, such as `https://prudent.vercel.app`, no path   |
+   | `BETTER_AUTH_SECRET`        | New random value you generate: `openssl rand -base64 32`                       |
+   | `CLIENT_IP_HEADER`          | `x-vercel-forwarded-for` (see below)                                           |
+   | `STORAGE_DRIVER`            | `s3`; R2 speaks the S3 protocol                                                |
+   | `STORAGE_ENDPOINT`          | `https://<account-id>.r2.cloudflarestorage.com`, account ID from Cloudflare R2 |
+   | `STORAGE_BUCKET`            | `prudent-evidence`, the bucket you create in R2                                |
+   | `STORAGE_REGION`            | `auto`, as R2 requires                                                         |
+   | `STORAGE_ACCESS_KEY_ID`     | From the R2 API token you create (see "Cloudflare R2: evidence")               |
+   | `STORAGE_SECRET_ACCESS_KEY` | From the same token; Cloudflare shows it once                                  |
+   | `SEED_PASSWORD`             | Only while resetting the demo: a new value of 12 or more characters (step 10)  |
+   | `ALLOW_DEMO_RESET`          | Only while resetting the demo: `true` (step 10)                                |
+
+   Never reuse a value from an `.env.example` file: those are public.
 
    `WEB_ORIGIN` is the only origin allowed to change data, and the address
    Better Auth builds its cookie for. The browser reaches the API through the
@@ -55,26 +67,52 @@ set in the dashboard.
    Secure because that address is https.
 
    `CLIENT_IP_HEADER` names the header that holds the visitor's address, which
-   the sign-in limit counts by. It is an open item: behind Vercel and Railway
-   the first address in `x-forwarded-for` is the visitor's only if neither
-   proxy passes on one the visitor sent. Confirm that before relying on the
-   limit in production.
+   the sign-in limit (10 a minute per address) counts by. Requests reach
+   Railway through Vercel, so the connecting address and `x-forwarded-for` may
+   be Vercel's, which would put every visitor in one shared limit. Vercel puts
+   the visitor's address in `x-vercel-forwarded-for`. If the header is missing,
+   Better Auth also falls back to one shared limit.
 
-   Do not set `PORT`. Railway provides it and the API reads it. There is no
-   `.env` file on Railway; the migrate script reads these variables directly
-   and stops with the names of any that are missing, and so does the API.
+   Known limitation: someone who calls the Railway address directly, not
+   through Vercel, can send any `x-vercel-forwarded-for` they like and so get
+   a fresh limit for each value.
+
+   Do not set `PORT`. Railway provides it and the API reads it. `STORAGE_DIR`
+   is only for the local driver. There is no `.env` file on Railway; the
+   migrate script and the API read these variables directly and stop with the
+   names of any that are missing.
 
 9. **Settings, Networking**: Generate Domain. This address is `API_URL` for
    Vercel.
-10. **Seed the people**, once, after the first deploy: in the API service's
-    shell run `pnpm --filter @prudent/db db:seed` with `SEED_PASSWORD` set,
-    then remove the variable. Running it again changes nothing that exists.
+10. **Load the demo data**, once after the first deploy and again whenever the
+    reviewer should start clean. `demo:reset` deletes every row, empties
+    `evidence/` in the bucket, seeds the eight demo people and builds the
+    brief's three transactions through the API's own services. Everyone signed
+    in is signed out.
+    1. Add `SEED_PASSWORD` and `ALLOW_DEMO_RESET=true` to the API service's
+       variables and let it redeploy.
+    2. With the Railway CLI, logged in and linked to the project, run
+       `railway ssh` and choose the API service.
+    3. In that shell run `pnpm --filter @prudent/api demo:reset`. It prints
+       "Database rebuilt with demo data." when it is done.
+    4. Remove both variables and let it redeploy. The demo password is the
+       `SEED_PASSWORD` you chose; share it privately.
 
 Add a PostgreSQL service to the project before the first deploy, so the
 pre-deploy migration has a database to reach.
 
 Railpack takes the pnpm version from `packageManager` in the root
 `package.json`.
+
+## Cloudflare R2: evidence
+
+1. **R2, Create bucket**: `prudent-evidence`. Leave public access off and do
+   not connect a public domain or the `r2.dev` address: evidence is served only
+   through the API, which checks who may see it.
+2. **R2, Manage API tokens, Create API token**: permission **Object Read &
+   Write**, limited to `prudent-evidence`. Copy the access key ID and secret
+   into the Railway variables above; the secret is shown once.
+3. The account ID for `STORAGE_ENDPOINT` is on the R2 overview page.
 
 ## Vercel: web
 
@@ -98,6 +136,6 @@ with an error that says so.
 ## Checking a deployment
 
 Open `https://<vercel-domain>/api/health`. It must return `{"status":"ok"}`.
-Then open the home page, sign in with a seeded account, reload the portal and
+Then open the home page, sign in with a demo account, reload the portal and
 check you are still signed in, then sign out and check the portal sends you
 back to sign-in.

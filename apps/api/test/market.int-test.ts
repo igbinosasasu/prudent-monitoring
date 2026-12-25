@@ -394,7 +394,10 @@ describe("prices recorded by Prudent", () => {
       "verifier",
       "post",
       `/commodities/${ids.lithium}/prices`,
-      { ...quote(daysAgo(0), 1_200_000), sourceUrl: "https://example.com/ore" },
+      {
+        ...quote(daysAgo(0), 1_200_000),
+        sourceUrl: "https://example.com/lithium",
+      },
     );
     expect(fresh.status).toBe(201);
     expect(fresh.body.price).toMatchObject({ ageDays: 0, outOfDate: false });
