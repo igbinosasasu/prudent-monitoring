@@ -60,6 +60,9 @@
       "dependsOn": ["build"],
       "cache": false
     },
+    "@prudent/api#typecheck": {
+      "dependsOn": ["^build", "build"]
+    },
     "@prudent/api#test": {
       "dependsOn": ["^build", "build"]
     },
