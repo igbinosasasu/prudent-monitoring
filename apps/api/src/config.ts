@@ -1,8 +1,10 @@
-import { readEnv } from "@prudent/db";
+import { readEnv, type ConnectionLimits } from "@prudent/db";
 import { storageConfigFrom, type StorageConfig } from "@prudent/storage";
 
 export interface AppConfig {
   databaseUrl: string;
+  /** Time limits on the request pool; null for none, as scripts need. */
+  databaseLimits: ConnectionLimits | null;
   betterAuthSecret: string;
   /** The web app's origin. The browser only ever sees this one. */
   webOrigin: string;
@@ -18,6 +20,14 @@ export interface AppConfig {
 }
 
 const SECRET_MINIMUM_LENGTH = 32;
+
+// A request should never wait long on the database, and a transaction left
+// open by a stuck request should not hold its locks for ever.
+export const API_CONNECTION_LIMITS: ConnectionLimits = {
+  connectMs: 10_000,
+  statementMs: 15_000,
+  idleInTransactionMs: 30_000,
+};
 
 /** Reads and checks every setting once, at startup, naming anything wrong. */
 export function loadConfig(): AppConfig {
@@ -65,6 +75,7 @@ export function loadConfig(): AppConfig {
 
   return {
     databaseUrl: env.DATABASE_URL,
+    databaseLimits: API_CONNECTION_LIMITS,
     betterAuthSecret: env.BETTER_AUTH_SECRET,
     webOrigin,
     port,

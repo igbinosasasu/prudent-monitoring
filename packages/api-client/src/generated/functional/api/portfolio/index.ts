@@ -11,6 +11,11 @@ import type { Primitive } from "typia";
 import type { Portfolio } from "../../../../../../../apps/api/src/portfolio/portfolio.types";
 
 /**
+ * Returns portfolio figures for the transactions the caller may see, for anyone signed in.
+ *
+ * @tag Portfolio
+ * @security cookie
+ *
  * @controller PortfolioController.read
  * @path GET /api/portfolio
  * @accessor api.functional.api.portfolio.read

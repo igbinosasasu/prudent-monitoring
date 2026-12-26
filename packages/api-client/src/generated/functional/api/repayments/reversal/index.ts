@@ -13,6 +13,11 @@ import type { Uuid } from "../../../../../../../../apps/api/src/reports/report.t
 import type { TransactionDetail } from "../../../../../../../../apps/api/src/transactions/transaction.types";
 
 /**
+ * Reverses a recorded repayment, for Prudent analysts and verifiers.
+ *
+ * @tag Repayments
+ * @security cookie
+ *
  * @controller RepaymentsController.reverse
  * @path POST /api/repayments/:id/reversal
  * @accessor api.functional.api.repayments.reversal.reverse

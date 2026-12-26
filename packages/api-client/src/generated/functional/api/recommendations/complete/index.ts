@@ -12,6 +12,11 @@ import type { Uuid } from "../../../../../../../../apps/api/src/reports/report.t
 import type { AlertView } from "../../../../../../../../apps/api/src/risks/risk.types";
 
 /**
+ * Marks a recommendation complete, for Prudent analysts and verifiers.
+ *
+ * @tag Risks
+ * @security cookie
+ *
  * @controller RisksController.completeRecommendation
  * @path POST /api/recommendations/:id/complete
  * @accessor api.functional.api.recommendations.complete.completeRecommendation

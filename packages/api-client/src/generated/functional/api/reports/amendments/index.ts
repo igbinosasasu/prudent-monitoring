@@ -15,6 +15,11 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
+ * Starts an amendment to a published report, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.amend
  * @path POST /api/reports/:id/amendments
  * @accessor api.functional.api.reports.amendments.amend

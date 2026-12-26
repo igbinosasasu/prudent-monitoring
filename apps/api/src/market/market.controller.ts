@@ -1,5 +1,6 @@
 import { TypedBody, TypedParam, TypedRoute } from "@nestia/core";
-import { Controller } from "@nestjs/common";
+import { Controller, UseGuards } from "@nestjs/common";
+import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import {
   ALL_ROLES,
   PRUDENT_ROLES,
@@ -11,6 +12,7 @@ import {
   Scope,
   type PrudentScope,
 } from "../access/access.decorators";
+import { ONE_MINUTE_MS } from "../access/per-person-limit";
 import type { Uuid } from "../reports/report.types";
 import type {
   CommodityPrices,
@@ -23,20 +25,42 @@ import { MarketService } from "./market.service";
 export class MarketController {
   constructor(private readonly market: MarketService) {}
 
-  /** Prices for every commodity the person may see. Never calls an outside source. */
+  /**
+   * Lists prices for every commodity the caller may see, for anyone signed in.
+   *
+   * Never calls an outside source.
+   *
+   * @tag Market
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get("prices")
   list(@Scope() scope: AccessScope): Promise<CommodityPrices[]> {
     return this.market.list(scope);
   }
 
-  /** Fetches every outside price and rate now, and says how each went. */
+  /**
+   * Fetches every outside price and rate now and says how each went, for Prudent analysts and verifiers.
+   *
+   * Limited to 5 a minute per person.
+   *
+   * @tag Market
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: ONE_MINUTE_MS } })
   @TypedRoute.Post("prices/refresh")
   refresh(): Promise<RefreshResult> {
     return this.market.refreshNow();
   }
 
+  /**
+   * Records a commodity price by hand, for Prudent analysts and verifiers.
+   *
+   * @tag Market
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("commodities/:id/prices")
   record(

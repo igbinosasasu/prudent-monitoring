@@ -151,8 +151,10 @@ async function prices(who: Person = "analyst") {
   return new Map(list.map((entry) => [entry.commodity.slug, entry]));
 }
 
-async function refresh() {
-  const response = await call("analyst", "post", "/prices/refresh");
+// Refreshes are limited to 5 a minute per person, so a test past that count
+// refreshes as someone else.
+async function refresh(who: Person = "analyst") {
+  const response = await call(who, "post", "/prices/refresh");
   expect(response.status, JSON.stringify(response.body)).toBe(201);
   return response.body as {
     ran: boolean;
@@ -482,7 +484,7 @@ describe("the live soybean price", () => {
 
   it("a recovered price resolves the price alert and leaves a manual risk open", async () => {
     sources(IMF.replace(NOVEMBER, 'OBS_VALUE="500.00"'), RATES);
-    const result = await refresh();
+    const result = await refresh("verifier");
     expect(result.outcomes.map((outcome) => outcome.status)).toEqual([
       "updated",
       "unchanged",

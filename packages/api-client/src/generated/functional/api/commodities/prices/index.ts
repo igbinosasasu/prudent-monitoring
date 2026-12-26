@@ -15,6 +15,11 @@ import type {
 import type { Uuid } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
+ * Records a commodity price by hand, for Prudent analysts and verifiers.
+ *
+ * @tag Market
+ * @security cookie
+ *
  * @controller MarketController.record
  * @path POST /api/commodities/:id/prices
  * @accessor api.functional.api.commodities.prices.record

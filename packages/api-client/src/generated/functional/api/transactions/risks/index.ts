@@ -15,8 +15,14 @@ import type {
 } from "../../../../../../../../apps/api/src/risks/risk.types";
 
 /**
+ * Raises a risk on a transaction from a published report, for verifiers.
+ *
  * A verifier raises what the rules cannot see, from a published report, so
  * the person who checks reports is the one who puts a risk before investors.
+ *
+ * @tag Risks
+ * @security cookie
+ *
  * @controller RisksController.raise
  * @path POST /api/transactions/:id/risks
  * @accessor api.functional.api.transactions.risks.raise

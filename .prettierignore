@@ -1,3 +1,4 @@
 pnpm-lock.yaml
 packages/api-client/src/generated/
+apps/api/swagger.json
 CLAUDE.md

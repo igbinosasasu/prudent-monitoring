@@ -18,19 +18,36 @@ import { PortfolioService } from "./portfolio.service";
 export class PortfolioController {
   constructor(private readonly portfolio: PortfolioService) {}
 
+  /**
+   * Returns portfolio figures for the transactions the caller may see, for anyone signed in.
+   *
+   * @tag Portfolio
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get("portfolio")
   read(@Scope() scope: AccessScope): Promise<Portfolio> {
     return this.portfolio.read(scope);
   }
 
+  /**
+   * Lists recent activity across Prudent, a page at a time, for Prudent analysts and verifiers.
+   *
+   * @tag Portfolio
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Get("activity")
   activity(@TypedQuery() query: ActivityQuery): Promise<ActivityPage> {
     return this.portfolio.activity(query);
   }
 
-  /** For an investee: who can see its records, and why. */
+  /**
+   * Lists who can see the investee's records and why, for investees.
+   *
+   * @tag Portfolio
+   * @security cookie
+   */
   @Roles("investee")
   @TypedRoute.Get("access")
   access(@Scope() scope: AccessScope): Promise<AccessEntry[]> {

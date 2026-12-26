@@ -7,7 +7,7 @@ import request from "supertest";
 import type { App } from "supertest/types";
 import { AppModule } from "../dist/app.module.js";
 import type { Auth } from "../dist/auth/auth.js";
-import type { AppConfig } from "../dist/config.js";
+import { API_CONNECTION_LIMITS, type AppConfig } from "../dist/config.js";
 import { configureHttp } from "../dist/http/http.setup.js";
 import { AUTH } from "../dist/tokens.js";
 
@@ -18,6 +18,7 @@ export const TEST_STORAGE_DIR = join(tmpdir(), "prudent-test-evidence");
 export function testConfig(): AppConfig {
   return {
     databaseUrl: testDatabaseUrl(),
+    databaseLimits: API_CONNECTION_LIMITS,
     betterAuthSecret: "test-secret-that-is-at-least-32-characters",
     webOrigin: WEB_ORIGIN,
     port: 0,
@@ -31,8 +32,9 @@ export function testConfig(): AppConfig {
 }
 
 /** The real app from dist, set up exactly as main.ts does. */
-export async function startTestApp(): Promise<NestExpressApplication> {
-  const config = testConfig();
+export async function startTestApp(
+  config: AppConfig = testConfig(),
+): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(
     AppModule.forRoot(config),
     { bodyParser: false, logger: false },

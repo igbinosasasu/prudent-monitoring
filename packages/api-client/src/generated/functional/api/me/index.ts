@@ -11,6 +11,11 @@ import type { Primitive } from "typia";
 import type { CurrentUser } from "../../../../../../../apps/api/src/me/me.types";
 
 /**
+ * Returns the signed-in person, with their role and organisation, for anyone signed in.
+ *
+ * @tag Account
+ * @security cookie
+ *
  * @controller MeController.read
  * @path GET /api/me
  * @accessor api.functional.api.me.read

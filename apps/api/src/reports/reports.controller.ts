@@ -1,5 +1,6 @@
 import { TypedBody, TypedFormData, TypedParam, TypedRoute } from "@nestia/core";
-import { Controller, Get, Res } from "@nestjs/common";
+import { Controller, Get, Res, UseGuards } from "@nestjs/common";
+import { Throttle, ThrottlerGuard } from "@nestjs/throttler";
 import { EVIDENCE_MAX_BYTES } from "@prudent/domain";
 import type { Response } from "express";
 import multer from "multer";
@@ -14,6 +15,7 @@ import {
   Scope,
   type PrudentScope,
 } from "../access/access.decorators";
+import { ONE_MINUTE_MS } from "../access/per-person-limit";
 import { EvidenceService, type EvidenceFile } from "./evidence.service";
 import type {
   AmendmentInput,
@@ -41,6 +43,12 @@ export class ReportsController {
     private readonly evidence: EvidenceService,
   ) {}
 
+  /**
+   * Lists the reports on a transaction that the caller may see, for anyone signed in.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get("transactions/:id/reports")
   forTransaction(
@@ -50,6 +58,12 @@ export class ReportsController {
     return this.reports.forTransaction(scope, id);
   }
 
+  /**
+   * Starts a draft report on a transaction, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("transactions/:id/reports")
   create(
@@ -60,12 +74,24 @@ export class ReportsController {
     return this.reports.create(scope, id, input);
   }
 
+  /**
+   * Lists reports waiting for verification, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Get("reports/awaiting-verification")
   awaitingVerification(): Promise<AwaitingVerification[]> {
     return this.reports.awaitingVerification();
   }
 
+  /**
+   * Returns one report the caller may see, for anyone signed in.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get("reports/:id")
   read(
@@ -75,6 +101,12 @@ export class ReportsController {
     return this.reports.read(scope, id);
   }
 
+  /**
+   * Saves changes to a draft report, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Patch("reports/:id/draft")
   updateDraft(
@@ -85,6 +117,12 @@ export class ReportsController {
     return this.reports.updateDraft(scope, id, changes);
   }
 
+  /**
+   * Submits a draft report for verification, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("reports/:id/submit")
   submit(
@@ -94,6 +132,12 @@ export class ReportsController {
     return this.reports.submit(scope, id);
   }
 
+  /**
+   * Verifies a submitted report, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("reports/:id/verify")
   verify(
@@ -103,6 +147,12 @@ export class ReportsController {
     return this.reports.verify(scope, id);
   }
 
+  /**
+   * Sends a submitted report back with a reason, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("reports/:id/send-back")
   sendBack(
@@ -113,6 +163,12 @@ export class ReportsController {
     return this.reports.sendBack(scope, id, input);
   }
 
+  /**
+   * Shows what investors will see once the report is published, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Get("reports/:id/preview")
   preview(
@@ -122,6 +178,12 @@ export class ReportsController {
     return this.reports.preview(scope, id);
   }
 
+  /**
+   * Publishes a verified report to investors, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("reports/:id/publish")
   publish(
@@ -131,6 +193,12 @@ export class ReportsController {
     return this.reports.publish(scope, id);
   }
 
+  /**
+   * Starts an amendment to a published report, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("reports/:id/amendments")
   amend(
@@ -141,7 +209,17 @@ export class ReportsController {
     return this.reports.amend(scope, id, input);
   }
 
+  /**
+   * Adds one evidence file of up to 4 MB to a report, for Prudent analysts and verifiers.
+   *
+   * Limited to 30 a minute per person.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: ONE_MINUTE_MS } })
   @TypedRoute.Post("reports/:id/evidence")
   addEvidence(
     @PrudentOnly() scope: PrudentScope,
@@ -151,6 +229,12 @@ export class ReportsController {
     return this.evidence.add(scope, id, body.file);
   }
 
+  /**
+   * Removes an evidence file from a report, for Prudent analysts and verifiers.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Delete("reports/:id/evidence/:evidenceId")
   removeEvidence(
@@ -161,7 +245,14 @@ export class ReportsController {
     return this.evidence.remove(scope, id, evidenceId);
   }
 
-  /** Served by the API, never from a public bucket link, so access is checked. */
+  /**
+   * Downloads an evidence file, for anyone signed in who may see its report.
+   *
+   * Served by the API, never from a public bucket link, so access is checked.
+   *
+   * @tag Reports
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @Get("evidence/:id/file")
   async download(
@@ -173,9 +264,14 @@ export class ReportsController {
   }
 
   /**
+   * Shows an evidence file in the browser, for anyone signed in who may see its report.
+   *
    * The same file and the same check, shown in the browser rather than saved.
    * Only the four types read from the file's own bytes are ever stored, and
    * nosniff stops a browser treating them as anything else.
+   *
+   * @tag Reports
+   * @security cookie
    */
   @Roles(...ALL_ROLES)
   @Get("evidence/:id/view")

@@ -11,6 +11,11 @@ import type { Primitive } from "typia";
 import type { AwaitingVerification } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
+ * Lists reports waiting for verification, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.awaitingVerification
  * @path GET /api/reports/awaiting-verification
  * @accessor api.functional.api.reports.awaiting_verification.awaitingVerification

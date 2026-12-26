@@ -10,6 +10,12 @@ import type { CurrentUser } from "./me.types";
 export class MeController {
   constructor(private readonly me: MeRepository) {}
 
+  /**
+   * Returns the signed-in person, with their role and organisation, for anyone signed in.
+   *
+   * @tag Account
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get()
   async read(@Scope() scope: AccessScope): Promise<CurrentUser> {

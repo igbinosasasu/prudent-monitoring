@@ -1,6 +1,8 @@
 import { Global, Module, type DynamicModule } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { AccessGuard } from "./access/access.guard";
+import { perPersonLimits } from "./access/per-person-limit";
 import { AuditService } from "./audit/audit.service";
 import { createAuth } from "./auth/auth";
 import type { AppConfig } from "./config";
@@ -9,15 +11,16 @@ import { ErrorFilter } from "./http/error.filter";
 import { createStorage } from "@prudent/storage";
 import { APP_CONFIG, AUTH, EVIDENCE_STORAGE } from "./tokens";
 
-// What every feature module needs: settings, the database, auth, audit and
-// evidence storage,
-// plus the guard and error filter that apply to every route.
+// What every feature module needs: settings, the database, auth, audit,
+// evidence storage and per-person limits, plus the guard and error filter that
+// apply to every route.
 @Global()
 @Module({})
 export class CoreModule {
   static forRoot(config: AppConfig): DynamicModule {
     return {
       module: CoreModule,
+      imports: [ThrottlerModule.forRoot(perPersonLimits)],
       providers: [
         { provide: APP_CONFIG, useValue: config },
         DatabaseConnection,

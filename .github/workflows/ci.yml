@@ -37,14 +37,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Generated client matches the controllers
+      - name: Generated client and API document match the controllers
         run: |
           pnpm generate:api
-          generated=packages/api-client/src/generated
-          changes="$(git diff --name-only -- "$generated"; git ls-files --others --exclude-standard -- "$generated")"
+          generated="packages/api-client/src/generated apps/api/swagger.json"
+          changes="$(git diff --name-only -- $generated; git ls-files --others --exclude-standard -- $generated)"
           if [ -n "$changes" ]; then
             echo "$changes"
-            echo "::error::The generated client is out of date. Run pnpm generate:api and commit the result."
+            echo "::error::The generated client or swagger.json is out of date. Run pnpm generate:api and commit the result."
             exit 1
           fi
 

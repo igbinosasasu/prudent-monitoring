@@ -21,6 +21,11 @@ export * as amendments from "./amendments/index";
 export * as evidence from "./evidence/index";
 
 /**
+ * Returns one report the caller may see, for anyone signed in.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.read
  * @path GET /api/reports/:id
  * @accessor api.functional.api.reports.read
@@ -55,6 +60,11 @@ export namespace read {
 }
 
 /**
+ * Submits a draft report for verification, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.submit
  * @path POST /api/reports/:id/submit
  * @accessor api.functional.api.reports.submit
@@ -89,6 +99,11 @@ export namespace submit {
 }
 
 /**
+ * Verifies a submitted report, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.verify
  * @path POST /api/reports/:id/verify
  * @accessor api.functional.api.reports.verify
@@ -123,6 +138,11 @@ export namespace verify {
 }
 
 /**
+ * Shows what investors will see once the report is published, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.preview
  * @path GET /api/reports/:id/preview
  * @accessor api.functional.api.reports.preview
@@ -157,6 +177,11 @@ export namespace preview {
 }
 
 /**
+ * Publishes a verified report to investors, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.publish
  * @path POST /api/reports/:id/publish
  * @accessor api.functional.api.reports.publish

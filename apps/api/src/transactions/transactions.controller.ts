@@ -22,6 +22,12 @@ import type { AlertView } from "../risks/risk.types";
 export class TransactionsController {
   constructor(private readonly transactions: TransactionsService) {}
 
+  /**
+   * Lists the transactions the caller may see, for anyone signed in.
+   *
+   * @tag Transactions
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get()
   list(@Scope() scope: AccessScope): Promise<TransactionSummary[]> {
@@ -29,12 +35,24 @@ export class TransactionsController {
   }
 
   // Declared before :id, so "past-deals" is never read as an id.
+  /**
+   * Searches completed deals, for Prudent analysts and verifiers.
+   *
+   * @tag Transactions
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Get("past-deals")
   pastDeals(@TypedQuery() query: PastDealQuery): Promise<PastDeal[]> {
     return this.transactions.pastDeals(query.investeeId);
   }
 
+  /**
+   * Returns one transaction the caller may see, for anyone signed in.
+   *
+   * @tag Transactions
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get(":id")
   read(
@@ -44,6 +62,12 @@ export class TransactionsController {
     return this.transactions.read(scope, id);
   }
 
+  /**
+   * Lists the alerts on one transaction, for anyone signed in who may see it.
+   *
+   * @tag Transactions
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get(":id/alerts")
   alerts(
@@ -53,6 +77,12 @@ export class TransactionsController {
     return this.transactions.alerts(scope, id);
   }
 
+  /**
+   * Creates a transaction with its investments, for Prudent analysts and verifiers.
+   *
+   * @tag Transactions
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post()
   create(
@@ -62,6 +92,12 @@ export class TransactionsController {
     return this.transactions.create(scope, input);
   }
 
+  /**
+   * Changes a transaction's details, for Prudent analysts and verifiers.
+   *
+   * @tag Transactions
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Patch(":id")
   update(

@@ -120,10 +120,10 @@ set in the dashboard.
    documents `x-real-ip` and `x-forwarded-for` as carrying the visitor's
    address to an external rewrite, but Railway's edge overwrites both with the
    address that connected to it, which is Vercel's. Vercel also sets
-   `x-vercel-forwarded-for`, but it is not in Vercel's list of headers sent to
-   external rewrites. So `x-vercel-forwarded-for` is the setting to try, and
-   it is unproven until the live test shows two visitors getting separate
-   limits.
+   `x-vercel-forwarded-for`, although it is not in Vercel's list of headers
+   sent to external rewrites. On the live site it does arrive: the 11th
+   attempt in a minute is refused, and a visitor on another network keeps
+   their own limit.
 
    Known limitation: someone who calls the Railway address directly, not
    through Vercel, can send any `x-vercel-forwarded-for` they like and so get
@@ -166,7 +166,9 @@ Railpack takes the pnpm version from `packageManager` in the root
 
 ## Checking a deployment
 
-Open `https://<vercel-domain>/api/health`. It must return `{"status":"ok"}`.
+Open `https://<vercel-domain>/api/health`. It must return `{"status":"ok"}`;
+it answers 503 when the API cannot reach the database. Open
+`https://<vercel-domain>/api/docs` and check it lists every route.
 Then open the home page, sign in with a demo account, reload the portal and
 check you are still signed in, then sign out and check the portal sends you
 back to sign-in.

@@ -10,6 +10,8 @@ export async function runDemoSeed(): Promise<void> {
     // No timer: the seed evaluates risks as each step happens.
     AppModule.forRoot({
       ...config,
+      // A script, like the seed it runs after, so no statement limit.
+      databaseLimits: null,
       riskCheckIntervalMs: null,
       marketRefreshIntervalMs: null,
     }),

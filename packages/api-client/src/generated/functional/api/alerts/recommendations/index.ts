@@ -15,6 +15,11 @@ import type {
 } from "../../../../../../../../apps/api/src/risks/risk.types";
 
 /**
+ * Adds a recommendation to an alert, for Prudent analysts and verifiers.
+ *
+ * @tag Risks
+ * @security cookie
+ *
  * @controller RisksController.addRecommendation
  * @path POST /api/alerts/:id/recommendations
  * @accessor api.functional.api.alerts.recommendations.addRecommendation

@@ -13,6 +13,11 @@ import type { Commodity } from "../../../../../../../apps/api/src/commodities/co
 export * as prices from "./prices/index";
 
 /**
+ * Lists every commodity, for Prudent analysts and verifiers.
+ *
+ * @tag Market
+ * @security cookie
+ *
  * @controller CommoditiesController.list
  * @path GET /api/commodities
  * @accessor api.functional.api.commodities.list

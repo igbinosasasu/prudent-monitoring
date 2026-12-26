@@ -18,12 +18,24 @@ import { OrganisationsService } from "./organisations.service";
 export class OrganisationsController {
   constructor(private readonly organisations: OrganisationsService) {}
 
+  /**
+   * Lists organisations matching the query, for Prudent analysts and verifiers.
+   *
+   * @tag Organisations
+   * @security cookie
+   */
   @TypedRoute.Get()
   list(@TypedQuery() query: OrganisationQuery): Promise<Organisation[]> {
     return this.organisations.list(query.kind);
   }
 
   // Declared before :id, so "search" is never read as an id.
+  /**
+   * Finds organisations by name, for Prudent analysts and verifiers.
+   *
+   * @tag Organisations
+   * @security cookie
+   */
   @TypedRoute.Get("search")
   search(
     @TypedQuery() query: OrganisationSearch,
@@ -31,6 +43,12 @@ export class OrganisationsController {
     return this.organisations.search(query);
   }
 
+  /**
+   * Returns one organisation, for Prudent analysts and verifiers.
+   *
+   * @tag Organisations
+   * @security cookie
+   */
   @TypedRoute.Get(":id")
   read(
     @TypedParam("id") id: string & tags.Format<"uuid">,
@@ -38,6 +56,12 @@ export class OrganisationsController {
     return this.organisations.read(id);
   }
 
+  /**
+   * Creates an investor or investee organisation, for Prudent analysts and verifiers.
+   *
+   * @tag Organisations
+   * @security cookie
+   */
   @TypedRoute.Post()
   create(
     @Scope() scope: AccessScope,
@@ -46,6 +70,12 @@ export class OrganisationsController {
     return this.organisations.create(scope, input);
   }
 
+  /**
+   * Changes an organisation's details, for Prudent analysts and verifiers.
+   *
+   * @tag Organisations
+   * @security cookie
+   */
   @TypedRoute.Patch(":id")
   update(
     @Scope() scope: AccessScope,

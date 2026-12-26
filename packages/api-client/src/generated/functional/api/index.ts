@@ -29,6 +29,11 @@ export * as portfolio from "./portfolio/index";
 export * as prices from "./prices/index";
 
 /**
+ * Lists recent activity across Prudent, a page at a time, for Prudent analysts and verifiers.
+ *
+ * @tag Portfolio
+ * @security cookie
+ *
  * @controller PortfolioController.activity
  * @path GET /api/activity
  * @accessor api.functional.api.activity
@@ -74,7 +79,11 @@ export namespace activity {
 }
 
 /**
- * For an investee: who can see its records, and why.
+ * Lists who can see the investee's records and why, for investees.
+ *
+ * @tag Portfolio
+ * @security cookie
+ *
  * @controller PortfolioController.access
  * @path GET /api/access
  * @accessor api.functional.api.access

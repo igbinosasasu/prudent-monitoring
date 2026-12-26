@@ -10,7 +10,13 @@ import { PlainFetcher } from "@nestia/fetcher";
 import type { Uuid } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
+ * Downloads an evidence file, for anyone signed in who may see its report.
+ *
  * Served by the API, never from a public bucket link, so access is checked.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.download
  * @path GET /api/evidence/:id/file
  * @accessor api.functional.api.evidence.file.download

@@ -15,6 +15,11 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
+ * Sends a submitted report back with a reason, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.sendBack
  * @path POST /api/reports/:id/send-back
  * @accessor api.functional.api.reports.send_back.sendBack

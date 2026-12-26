@@ -10,7 +10,6 @@ coverage/
 .env.*
 !.env.example
 
-apps/api/swagger.json
 apps/web/next-env.d.ts
 *.tsbuildinfo
 .DS_Store

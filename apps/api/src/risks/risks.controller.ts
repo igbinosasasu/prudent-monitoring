@@ -25,14 +25,26 @@ import { RisksService } from "./risks.service";
 export class RisksController {
   constructor(private readonly risks: RisksService) {}
 
-  /** Every alert the person may see, open first, with recommendations. */
+  /**
+   * Lists every alert the caller may see, open first, with recommendations, for anyone signed in.
+   *
+   * @tag Risks
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get("alerts")
   alerts(@Scope() scope: AccessScope): Promise<AlertView[]> {
     return this.risks.visibleAlerts(scope);
   }
 
-  /** The number beside Alerts in the menu, for every portal. */
+  /**
+   * Counts the open alerts the caller may see, for anyone signed in.
+   *
+   * The number beside Alerts in the menu, for every portal.
+   *
+   * @tag Risks
+   * @security cookie
+   */
   @Roles(...ALL_ROLES)
   @TypedRoute.Get("alerts/open-count")
   async openCount(@Scope() scope: AccessScope): Promise<OpenAlertCount> {
@@ -40,8 +52,13 @@ export class RisksController {
   }
 
   /**
+   * Raises a risk on a transaction from a published report, for verifiers.
+   *
    * A verifier raises what the rules cannot see, from a published report, so
    * the person who checks reports is the one who puts a risk before investors.
+   *
+   * @tag Risks
+   * @security cookie
    */
   @Roles("prudent_verifier")
   @TypedRoute.Post("transactions/:id/risks")
@@ -53,6 +70,12 @@ export class RisksController {
     return this.risks.raise(scope, id, input);
   }
 
+  /**
+   * Closes an alert, for verifiers.
+   *
+   * @tag Risks
+   * @security cookie
+   */
   @Roles("prudent_verifier")
   @TypedRoute.Post("alerts/:id/close")
   close(
@@ -63,6 +86,12 @@ export class RisksController {
     return this.risks.close(scope, id, input);
   }
 
+  /**
+   * Adds a recommendation to an alert, for Prudent analysts and verifiers.
+   *
+   * @tag Risks
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("alerts/:id/recommendations")
   addRecommendation(
@@ -73,6 +102,12 @@ export class RisksController {
     return this.risks.addRecommendation(scope, id, input);
   }
 
+  /**
+   * Marks a recommendation complete, for Prudent analysts and verifiers.
+   *
+   * @tag Risks
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("recommendations/:id/complete")
   completeRecommendation(

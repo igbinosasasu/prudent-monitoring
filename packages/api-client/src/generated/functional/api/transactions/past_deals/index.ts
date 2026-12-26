@@ -14,6 +14,11 @@ import type {
 } from "../../../../../../../../apps/api/src/transactions/transaction.types";
 
 /**
+ * Searches completed deals, for Prudent analysts and verifiers.
+ *
+ * @tag Transactions
+ * @security cookie
+ *
  * @controller TransactionsController.pastDeals
  * @path GET /api/transactions/past-deals
  * @accessor api.functional.api.transactions.past_deals.pastDeals
