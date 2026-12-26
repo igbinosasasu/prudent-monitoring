@@ -89,9 +89,9 @@ Coverage follows risk: money, access, the report workflow and the alert rules ar
 
 ## How I worked, and AI tools
 
-I led this build as the engineer responsible for it. I set each phase's plan with Claude in a planning chat, which proposed many of the architecture and data-model choices; I approved or changed them, most before they were built. I set the standards the code had to meet: strict types, rules apart from the framework, access denied by default, and proof by test.
+I led this build as the engineer responsible for it. I planned the phases, set the engineering standards and made the final decisions on the architecture, the data model and the business rules. The standards were strict types, rules apart from the framework, access denied by default, and proof by test.
 
-I used Claude in a planning chat to question the brief and check my plan, and Claude Code to implement to my specifications. It saved the most time on repetitive work: UI components, forms, controllers and test scaffolding. It worked under rules I set and usually asked before deciding; choices it made during a build were logged for my review. I reviewed every phase, sent work back, and tested the app myself, including evidence uploads to R2, the live sign-in limit from a phone, and pages that failed after the prices phase.
+I directed two AI tools. I used Claude in a planning chat to question the brief and to propose and compare options, and Claude Code to implement to my specifications. They saved the most time on repetitive work: UI components, forms, controllers and test scaffolding. I reviewed every phase, sent work back, and tested the app myself, including evidence uploads to R2, the live sign-in limit from a phone, and pages that failed after the prices phase.
 
 The interface direction is mine. I studied dashboards on Mobbin and Dribbble, then set the typeface, colour, density and card style in a design system that every screen follows.
 
