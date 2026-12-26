@@ -21,9 +21,9 @@ any division.
   number, with an error if it would not fit. Thresholds are compared by cross
   multiplication, so "is the shortfall at least 10%?" is asked as
   `shortfall × 10,000 ≥ threshold × planned`, with nothing rounded first.
-- An outside price keeps the source's own figure (US cents) and the exchange
-  rate beside it, stored as text-backed decimals; the naira figure is worked
-  out when read: cents × naira-per-dollar = kobo, rounded half up.
+- An outside price keeps the source's own figure, in whole US cents, and the
+  exchange rate beside it as an exact decimal; the naira figure is worked out
+  when read: cents × naira-per-dollar = kobo, rounded half up.
 - Repayments and the audit trail are append-only, enforced by database
   triggers. A wrong repayment is undone by a reversal row of the same amount.
 

@@ -13,7 +13,8 @@ cannot cut off an investor while obligations remain.
 
 - Deny by default. A global guard refuses any route that declares neither
   `@Roles(...)` nor `@Public()`, and a test walks every controller method and
-  fails on one that declares nothing. Only `/api/health` is public.
+  fails on one that declares nothing. Only `/api/health`, sign-in and
+  sign-out are public, besides the API docs page, which shows no data.
 - One scope, one condition. The guard builds an `AccessScope` (who you are,
   which side, which organisation) once per request. `visibleTransactions`
   is the only place that turns it into SQL: Prudent sees all, an investee
@@ -41,5 +42,6 @@ cannot cut off an investor while obligations remain.
 - A confused user sees "not found" rather than "not allowed".
 
 Tests: `route-rules.spec.ts` (route walk), `access.int-spec.ts` ("an investor
-never receives another investor's name or amount"), and the end-to-end flow (Investor A gets "not found" for
-Investor B's transaction; the next person signed in sees nothing of the last).
+never receives another investor's name or amount"), and `access.spec.ts`
+(Investor A gets "not found" for Investor B's transaction; the next person
+signed in sees nothing of the last).

@@ -2,6 +2,8 @@
 
 A finance tool that reads like a statement: large clear figures, soft borderless cards on a quiet canvas, and colour only where it means something. Light by default, dark when the user chooses it.
 
+References: finance and operations dashboards studied on Mobbin and Dribbble, for density, figure hierarchy and card style.
+
 ## Theme behaviour
 
 - `next-themes` with `attribute="class"`, `defaultTheme="light"`, `enableSystem={false}`. A new visitor always gets light.
