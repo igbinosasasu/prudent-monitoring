@@ -13,6 +13,8 @@ product that real money depends on.
   covers every commodity Prudent monitors, and show failed fetches on a page.
 - **Account management.** Invitations instead of seeded accounts, password
   reset, multi-factor sign-in, and an admin page for roles and organisations.
+- **PDF previews inside the page.** Photos already open in a viewer, and PDFs
+  open in a new tab.
 
 ## Code changes before a second API instance
 
