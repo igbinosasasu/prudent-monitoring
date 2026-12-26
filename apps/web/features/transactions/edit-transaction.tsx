@@ -35,7 +35,7 @@ export function EditTransaction({ id }: { id: string }) {
         isNotFound(transaction.error) ? (
           <NotFound
             title="Transaction not found"
-            description="It does not exist, or it is not one you can see."
+            description="Check the link and try again."
             back={{
               href: "/prudent/transactions",
               label: "Back to transactions",

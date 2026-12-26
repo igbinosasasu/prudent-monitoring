@@ -72,7 +72,7 @@ export function ReportReview({
       return (
         <NotFound
           title="Report not found"
-          description="It does not exist, or it is not one you can see."
+          description="Check the link and try again."
           back={{
             href: `/${portal}/transactions/${transactionId}?tab=monitoring`,
             label: "Back to the transaction",
