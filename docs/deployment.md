@@ -53,7 +53,7 @@ so nothing is sent anywhere while it is in place.
    through the API, which checks who may see it.
 2. **R2, Manage API tokens, Create API token**: permission **Object Read &
    Write**, limited to `prudent-evidence`. Copy the access key ID and secret
-   into the Railway variables above; the secret is shown once.
+   into the Railway variables below; the secret is shown once.
 3. The account ID for `STORAGE_ENDPOINT` is on the R2 overview page.
 
 ## Railway: PostgreSQL and API
@@ -172,3 +172,13 @@ it answers 503 when the API cannot reach the database. Open
 Then open the home page, sign in with a demo account, reload the portal and
 check you are still signed in, then sign out and check the portal sends you
 back to sign-in.
+
+## What was checked on the live site
+
+On 25 and 26 December 2026, through the Vercel address and as each role: the
+health route answered through Railway and through the rewrite; a signed-out
+request got 401, marked private and not cached by Vercel; a sign-in from
+another origin got 403; each person saw only their own deals; session cookies
+were Secure; evidence downloaded as a PDF from R2 for a signed-in person and
+got 401 for anyone else; the 11th wrong sign-in in a minute got 429, while a
+phone on another network kept its own limit.

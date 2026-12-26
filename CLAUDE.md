@@ -5,8 +5,8 @@ pnpm and Turborepo workspace. `apps/api` is NestJS with Nestia on port 3001,
 `@prudent/*`.
 
 ## Commands
-`pnpm dev`, `build`, `lint`, `typecheck`, `test`, `test:int`, `format`,
-`generate:api`
+`pnpm dev`, `build`, `lint`, `typecheck`, `test`, `test:int`, `test:e2e`,
+`format`, `generate:api`, `db:generate`
 
 ## Code
 - TypeScript strict. No `any`, unchecked casts or disabled lint rules.
@@ -18,7 +18,8 @@ pnpm and Turborepo workspace. `apps/api` is NestJS with Nestia on port 3001,
 - Nothing unused: files, packages, exports or placeholder text.
 - Solve the problem fully with as few parts as it needs.
 - Every screen follows `docs/design-system.md`.
-- Tests: `name.spec.ts` needs no database, `name.int-spec.ts` needs PostgreSQL, and browser tests are `apps/e2e/tests/name.spec.ts`.
+- Tests: `name.spec.ts` needs no database, `name.int-spec.ts` needs PostgreSQL,
+  and browser tests are `apps/e2e/tests/name.spec.ts`.
 - Web data access uses per-feature `queryOptions` and hooks over the generated
   client.
 
@@ -30,7 +31,7 @@ pnpm and Turborepo workspace. `apps/api` is NestJS with Nestia on port 3001,
 
 ## Git
 - `main` is released. `development` is integration.
-- Work on `feature/<name>` or `fix/<name>` from `development` and merge back
-  when lint, typecheck, build and test pass.
+- Work on `feature/<name>`, `fix/<name>` or `docs/<name>` from `development`
+  and merge back when lint, typecheck, build and test pass.
 - Only `development` merges into `main`.
 - Commits are small, imperative and under 72 characters.
