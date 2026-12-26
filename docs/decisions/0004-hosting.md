@@ -37,6 +37,3 @@ address. The reasons, each from the code:
 - Moving to serverless later needs a shared store for limits such as Redis,
   migrations as a separate step, a protected way to run the reset, and uploads
   kept under 4.5 MB.
-
-Proposed by Claude Code after Sasu asked whether the API could go on Vercel
-too; decided by Sasu.
