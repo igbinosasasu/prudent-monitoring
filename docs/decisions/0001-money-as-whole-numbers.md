@@ -33,7 +33,7 @@ any division.
 - Every caller converts at the edge, and the UI formats kobo for display.
 - Changing a stored price's currency or rate never needs a data migration.
 
-Tests: `stock-cover.test.ts` ("handles values far beyond 2^53"),
-`procurement.test.ts` ("does not fire one kilogram short of the threshold"),
-`market-prices.test.ts` (445.17 US dollars at 1365 is exactly 60765705 kobo),
+Tests: `stock-cover.spec.ts` ("handles values far beyond 2^53"),
+`procurement.spec.ts` ("does not fire one kilogram short of the threshold"),
+`market-prices.spec.ts` (445.17 US dollars at 1365 is exactly 60765705 kobo),
 and the ledger trigger tests in `packages/db/test`.

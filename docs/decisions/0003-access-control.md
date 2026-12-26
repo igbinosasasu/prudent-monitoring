@@ -40,6 +40,6 @@ cannot cut off an investor while obligations remain.
   access tests must catch it.
 - A confused user sees "not found" rather than "not allowed".
 
-Tests: `access.test.ts` (route walk), `access.int-test.ts` ("an investor
+Tests: `route-rules.spec.ts` (route walk), `access.int-spec.ts` ("an investor
 never receives another investor's name or amount"), and the end-to-end flow (Investor A gets "not found" for
 Investor B's transaction; the next person signed in sees nothing of the last).

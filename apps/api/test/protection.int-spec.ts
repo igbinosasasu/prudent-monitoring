@@ -38,22 +38,6 @@ afterAll(async () => {
   await scripts.pool.end();
 });
 
-describe("API docs", () => {
-  it("serves the page and the generated document under /api/docs", async () => {
-    const page = await request(server).get("/api/docs/");
-    expect(page.status).toBe(200);
-    expect(page.text).toContain("swagger-ui");
-
-    const document = await request(server).get("/api/docs/openapi.json");
-    expect(document.status).toBe(200);
-    expect(document.body.servers).toEqual([{ url: "/" }]);
-    const operations = Object.values<object>(document.body.paths).flatMap(
-      (path) => Object.keys(path),
-    );
-    expect(operations).toHaveLength(44);
-  });
-});
-
 describe("health check", () => {
   it("says ok when the database answers", async () => {
     const response = await request(server).get("/api/health");

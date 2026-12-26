@@ -71,7 +71,7 @@ export class RisksController {
   }
 
   /**
-   * Closes an alert, for verifiers.
+   * Closes a risk raised by hand, with a note, for verifiers.
    *
    * @tag Risks
    * @security cookie

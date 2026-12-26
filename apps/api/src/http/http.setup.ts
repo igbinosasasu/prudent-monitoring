@@ -42,6 +42,6 @@ export function configureHttp(
     server.post(`${AUTH_BASE_PATH}${path}`, authHandler);
   }
   app.useBodyParser("json", { limit: JSON_BODY_LIMIT });
-  serveApiDocs(app);
+  serveApiDocs(app, config.webOrigin);
   return configureApp(app);
 }

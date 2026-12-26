@@ -15,7 +15,7 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
- * Saves changes to a draft report, for Prudent analysts and verifiers.
+ * Saves changes to a draft report, for the Prudent analyst or verifier who wrote it.
  *
  * @tag Reports
  * @security cookie

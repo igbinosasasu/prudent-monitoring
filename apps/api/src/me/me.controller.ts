@@ -11,7 +11,7 @@ export class MeController {
   constructor(private readonly me: MeRepository) {}
 
   /**
-   * Returns the signed-in person, with their role and organisation, for anyone signed in.
+   * Returns the signed-in person's name, email, role and organisation name, for anyone signed in.
    *
    * @tag Account
    * @security cookie

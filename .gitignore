@@ -17,5 +17,6 @@ apps/web/next-env.d.ts
 apps/api/storage/
 # End-to-end run output
 apps/e2e/.e2e-storage/
+apps/e2e/.auth/
 apps/e2e/test-results/
 apps/e2e/playwright-report/

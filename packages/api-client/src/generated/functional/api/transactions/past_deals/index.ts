@@ -14,7 +14,7 @@ import type {
 } from "../../../../../../../../apps/api/src/transactions/transaction.types";
 
 /**
- * Searches completed deals, for Prudent analysts and verifiers.
+ * Lists an investee's five newest deals of any status, with what a new deal may copy, for Prudent analysts and verifiers.
  *
  * @tag Transactions
  * @security cookie

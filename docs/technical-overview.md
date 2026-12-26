@@ -5,6 +5,27 @@ transactions for its investees, publish verified monitoring reports, raise
 risk alerts by rule, and show each investor and investee only what concerns
 them, with live market prices beside the figures.
 
+## Live
+
+| What         | Address                                                          |
+| ------------ | ---------------------------------------------------------------- |
+| Web app      | https://prudent-monitoring-sasu.vercel.app                       |
+| API docs     | https://prudent-monitoring-sasu.vercel.app/api/docs              |
+| OpenAPI JSON | https://prudent-monitoring-sasu.vercel.app/api/docs/openapi.json |
+| API (direct) | https://prudent-monitoring-production.up.railway.app             |
+
+Open the docs on the web app's address: only there does "Try it out" carry
+the session cookie. The API answers on Railway too, but there a browser has no
+session and changes are refused for coming from the wrong Origin.
+
+Checked on the live site on 25 and 26 December 2026, through the Vercel
+address and as each role: the health route answers through Railway and
+through the rewrite; a signed-out request gets 401, marked private and not
+cached by Vercel; a sign-in from another origin gets 403; each person sees only
+their own deals; session cookies are Secure; evidence downloads as a PDF from
+R2 for a signed-in person and gets 401 for anyone else; the 11th wrong sign-in
+in a minute gets 429, while a phone on another network keeps its own limit.
+
 ## Stack and architecture
 
 | Part        | Choice                                                                                 |
@@ -15,7 +36,7 @@ them, with live market prices beside the figures.
 | Sign-in     | Better Auth 1.7.32, cookie sessions                                                    |
 | Web         | Next.js 16 App Router, TanStack Query, Tailwind 4, Base UI, Recharts                   |
 | Shared code | `packages/domain` (business rules), `db`, `ui`, `api-client`, `market-data`, `storage` |
-| Tests       | Vitest (unit, database, API integration), Playwright (end to end)                      |
+| Tests       | Vitest (unit and PostgreSQL integration), Playwright (browser, five files)             |
 | Hosting     | API and PostgreSQL on Railway, web on Vercel, evidence in Cloudflare R2                |
 
 I kept the business rules in `packages/domain` as pure functions with no
@@ -82,6 +103,28 @@ only the transactions it invested in, and its own money in them.
   procurement price, and for Prudent the break-even price and the room above
   it. Stock cover (unsold stock at market price against what is owed) raises
   a low-cover alert by rule.
+
+## Tests
+
+| Kind        | Name                          | Needs      | Count | Run with        |
+| ----------- | ----------------------------- | ---------- | ----- | --------------- |
+| Unit        | `name.spec.ts`                | Nothing    | 244   | `pnpm test`     |
+| Integration | `name.int-spec.ts`            | PostgreSQL | 136   | `pnpm test:int` |
+| Browser     | `apps/e2e/tests/name.spec.ts` | Both apps  | 9     | `pnpm test:e2e` |
+
+Unit tests cover the business rules in `packages/domain` and the API's
+edges: configuration, the Origin check, the error filter, field messages,
+the access guard and the per-person limits. Integration tests run the real
+API against a database rebuilt for the run. The browser tests are split by
+concern (the brief's eight steps, access, report review, risks, layout), each
+runnable alone, and sign each demo person in once per run so they stay under
+the sign-in limit. CI runs all three on every push.
+
+The API's tests sit in `apps/api/test`, not beside each module as Nest
+generates them. They import the compiled `dist`, because typia's validators
+are written into the code at build time and Vitest does not apply that step;
+a test beside the source would check code that never runs. Each spec is named
+after the file it tests, and the build never contains a test.
 
 ## AI tools and how they helped
 
@@ -166,7 +209,9 @@ What protects the API:
   reply within 2 seconds, so Railway does not send traffic to a deploy that
   cannot reach it.
 - The API docs at `/api/docs` are public on purpose: they show route shapes,
-  never data, and "Try it out" runs as whoever is signed in.
+  never data. Sign-in and sign-out are described there by hand, because Better
+  Auth serves them outside Nest, and "Try it out" runs as whoever signed in.
+  The docs never hold a password.
 
 Known limits:
 
@@ -175,14 +220,11 @@ Known limits:
   Redis.
 - Someone calling the Railway address directly, not through Vercel, can set
   `x-vercel-forwarded-for` and get a fresh sign-in limit for each value.
-- Error responses are described once in the docs' introduction, not per
+- Error bodies are described once, as `ErrorBody` in the docs, not per
   route: Nestia documents an error body only with a decorator on every route.
 
 ## Known limitations
 
-- Not deployed yet; the deployment steps follow the providers' documents but
-  have not been run. Evidence uploads and downloads have worked against R2
-  from a local API.
 - The IMF lags a month, so the soybean price is usually 25 to 60 days old.
 - Refresh failures appear only in the API log, not on a page.
 - The hourly risk check runs inside the API; if it is down, the check waits.
@@ -190,12 +232,15 @@ Known limits:
   thousands.
 - Recommendations can be completed but not edited or deleted; a recorded price
   cannot be edited, only followed by a newer one.
-- The sign-in limit is kept in memory per instance. It counts by the address
-  in `x-vercel-forwarded-for`, because Railway's edge overwrites the usual
-  `x-forwarded-for` and `x-real-ip`. On the live site the 11th attempt in a
-  minute is refused, and a second visitor on another network keeps their own
-  limit. Someone calling the Railway address directly can fake the header and
-  get a fresh limit for each value.
+- The sign-in limit counts by the address in `x-vercel-forwarded-for`,
+  because Railway's edge overwrites the usual `x-forwarded-for` and
+  `x-real-ip` (see Security for what that allows).
+- An investor sees stock cover but not the break-even price. Both are worked
+  out on the whole deal's outstanding amount, which includes other
+  investors' money, so break-even is shown only to Prudent and the investee.
+  Cover stays visible, to two decimals, beside the unsold tonnes and the
+  price, so a careful investor could estimate the deal's total outstanding
+  from it.
 - IMF data may not be reused commercially without permission.
 - "Raise a risk" lists reports whose newest version is published. A report
   with an amendment in progress drops out of the list until it is published

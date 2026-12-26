@@ -4,7 +4,7 @@ import { apiEnvironment, E2E, WEB_URL } from "./environment";
 export default defineConfig({
   testDir: "./tests",
   globalSetup: "./global-setup.ts",
-  // One flow that builds on itself, so it runs in order on one worker.
+  // One worker: the files share one database and one sign-in limit.
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -16,6 +16,12 @@ export default defineConfig({
     trace: "retain-on-failure",
     ...devices["Desktop Chrome"],
   },
+  // Signs each person in once and saves the session, so the files stay under
+  // the limit of 10 sign-ins a minute. It runs before any file, alone or not.
+  projects: [
+    { name: "sessions", testMatch: /auth\.setup\.ts$/ },
+    { name: "chromium", dependencies: ["sessions"] },
+  ],
   webServer: [
     {
       command: "node dist/main.js",

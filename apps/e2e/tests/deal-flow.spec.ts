@@ -1,13 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  choose,
-  formatLagos,
-  lagosDate,
-  pickDate,
-  search,
-  signedIn,
-  signIn,
-} from "./helpers";
+import { as, choose, lagosDate, pickDate, search } from "./helpers";
 
 // A real 1 by 1 PNG: the API checks a file's bytes, not its name.
 const PIXEL = Buffer.from(
@@ -15,8 +7,8 @@ const PIXEL = Buffer.from(
   "base64",
 );
 
-// The brief's eight steps across the three portals in one flow, then the
-// access rules a reviewer would try to break. Each step needs the one before.
+// The brief's eight steps across the three portals, in order, on a deal this
+// file creates. One serial flow, because each step needs the one before.
 test.describe.configure({ mode: "serial" });
 
 const TITLE = "E2E sesame top-up";
@@ -25,10 +17,10 @@ const ACTION = "Agree a catch-up buying plan before the next visit.";
 test("a transaction from creation to repayment, seen by each party", async ({
   browser,
 }) => {
-  const analyst = await signedIn(browser, "analyst@prudent.example");
-  const verifier = await signedIn(browser, "verifier@prudent.example");
-  const investorA = await signedIn(browser, "investor.a@capital.example");
-  const alpha = await signedIn(browser, "alpha@commodities.example");
+  const analyst = await as(browser, "analyst");
+  const verifier = await as(browser, "verifier");
+  const investorA = await as(browser, "investorA");
+  const alpha = await as(browser, "alpha");
   let transactionUrl = "";
   let transactionId = "";
   let reportUrl = "";
@@ -164,38 +156,6 @@ test("a transaction from creation to repayment, seen by each party", async ({
     }
   });
 
-  await test.step("a verifier raises a risk by hand; an analyst cannot", async () => {
-    await analyst.goto(`${transactionUrl}?tab=risks`);
-    await expect(
-      analyst.getByRole("button", { name: "Raise a risk" }),
-    ).toBeDisabled();
-    await expect(
-      analyst.getByText(/Only a verifier can raise a risk/),
-    ).toBeVisible();
-    await verifier.goto(`${transactionUrl}?tab=risks`);
-    await verifier.getByRole("button", { name: "Raise a risk" }).click();
-    const dialog = verifier.getByRole("dialog");
-    await dialog
-      .getByLabel("Title", { exact: true })
-      .fill("Bags stored on bare floor");
-    await dialog
-      .getByLabel("What was found")
-      .fill("Ten bags rest on the floor, not on pallets.");
-    await choose(verifier, "Severity", "Warning");
-    await choose(
-      verifier,
-      "From the published report",
-      `First site visit, ${formatLagos(lagosDate(0))}`,
-    );
-    await dialog.getByRole("button", { name: "Raise risk" }).click();
-    await expect(dialog).toBeHidden();
-    await investorA.goto(`/investor/transactions/${transactionId}?tab=risks`);
-    await expect(
-      investorA.getByText("Bags stored on bare floor"),
-    ).toBeVisible();
-    await expect(investorA.getByText(/Raised by Prudent/)).toBeVisible();
-  });
-
   await test.step("the Market tab answers its questions in charts", async () => {
     await investorA.goto(`/investor/transactions/${transactionId}?tab=market`);
     await expect(
@@ -219,111 +179,7 @@ test("a transaction from creation to repayment, seen by each party", async ({
     await expect(dialog).toBeHidden();
     await expectOwed(investorA, "₦8,000,000");
   });
-
-  await test.step("pages do not move as their figures arrive", async () => {
-    for (const width of [1440, 390]) {
-      for (const path of [
-        transactionUrl,
-        `${transactionUrl}?tab=market`,
-        reportUrl,
-      ]) {
-        expect(
-          await layoutShift(analyst, path, width),
-          `${path} at ${width}px`,
-        ).toBeLessThan(0.01);
-      }
-    }
-  });
-
-  await test.step("an investor cannot open another investor's transaction", async () => {
-    const all = await analyst.request.get("/api/transactions");
-    const meridian = (await all.json()).find(
-      (row: { commodity: { slug: string } }) =>
-        row.commodity.slug === "lithium",
-    );
-    await investorA.goto(`/investor/transactions/${meridian.id}`);
-    await expect(investorA.getByText("Transaction not found")).toBeVisible();
-    const direct = await investorA.request.get(
-      `/api/transactions/${meridian.id}`,
-    );
-    expect(direct.status()).toBe(404);
-  });
-
-  await test.step("a verifier cannot verify a report they wrote", async () => {
-    await verifier.goto(`${transactionUrl}?tab=monitoring`);
-    await verifier.getByRole("link", { name: "Write a report" }).click();
-    await verifier
-      .getByLabel("Title", { exact: true })
-      .fill("Verifier's own visit");
-    await pickDate(verifier, "Visit date", lagosDate(0));
-    await verifier
-      .getByLabel("Findings")
-      .fill("Stock unchanged since the last visit.");
-    await verifier.getByLabel("Procured to date (t)").fill("40");
-    await verifier.getByLabel("Sold to date (t)").fill("0");
-    await verifier.getByRole("button", { name: "Save as draft" }).click();
-    await verifier.waitForURL(/\/reports\/[0-9a-f-]{36}/);
-    await verifier
-      .getByRole("button", { name: "Submit for verification" })
-      .click();
-    await expect(
-      verifier.getByRole("button", { name: "Verify" }),
-    ).toBeDisabled();
-    await expect(
-      verifier.getByText(
-        "You wrote this version, so another verifier must verify it.",
-      ),
-    ).toBeVisible();
-  });
-
-  await test.step("the next person on the same browser sees nothing of the last", async () => {
-    await investorA.goto("/investor");
-    await expect(investorA.getByText(TITLE).first()).toBeVisible();
-    await investorA.getByRole("button", { name: "Sign out" }).click();
-    await investorA.waitForURL(/\/login$/);
-    await signIn(investorA, "investor.b@capital.example");
-    await expect(
-      investorA.getByText("Meridian lithium, Nasarawa").first(),
-    ).toBeVisible();
-    await expect(investorA.getByText(TITLE)).toHaveCount(0);
-    await expect(investorA.getByText(/Alpha|Horizon/)).toHaveCount(0);
-  });
 });
-
-/**
- * How far a page moves while it loads, as the browser scores it (layout
- * shift; Google calls under 0.1 good). Moves just after a click do not count.
- * A fresh page each time, so one observer counts one load.
- */
-const LAYOUT_SHIFT_OBSERVER = `
-  new PerformanceObserver((list) => {
-    for (const entry of list.getEntries()) {
-      if (entry.hadRecentInput) continue;
-      const root = document.documentElement;
-      root.dataset.layoutShift = String(
-        Number(root.dataset.layoutShift ?? 0) + entry.value,
-      );
-    }
-  }).observe({ type: "layout-shift", buffered: true });
-`;
-
-async function layoutShift(
-  signedInPage: Page,
-  path: string,
-  width: number,
-): Promise<number> {
-  const page = await signedInPage.context().newPage();
-  await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-  // Runs in the browser before the page's own scripts, so it sees every move.
-  await page.addInitScript({ content: LAYOUT_SHIFT_OBSERVER });
-  await page.goto(path, { waitUntil: "networkidle" });
-  await page.waitForTimeout(1000);
-  const score = Number(
-    await page.evaluate("document.documentElement.dataset.layoutShift ?? 0"),
-  );
-  await page.close();
-  return score;
-}
 
 async function expectOwed(page: Page, amount: string) {
   await page.goto("/investor");

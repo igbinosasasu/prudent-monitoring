@@ -36,7 +36,7 @@ export class TransactionsController {
 
   // Declared before :id, so "past-deals" is never read as an id.
   /**
-   * Searches completed deals, for Prudent analysts and verifiers.
+   * Lists an investee's five newest deals of any status, with what a new deal may copy, for Prudent analysts and verifiers.
    *
    * @tag Transactions
    * @security cookie
@@ -93,7 +93,7 @@ export class TransactionsController {
   }
 
   /**
-   * Changes a transaction's details, for Prudent analysts and verifiers.
+   * Changes a transaction's details; its terms lock once a report is published, for Prudent analysts and verifiers.
    *
    * @tag Transactions
    * @security cookie

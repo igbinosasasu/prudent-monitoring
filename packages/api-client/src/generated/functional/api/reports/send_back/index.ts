@@ -15,7 +15,7 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
- * Sends a submitted report back with a reason, for Prudent analysts and verifiers.
+ * Sends a report in review or verified back with a reason, for a verifier who did not write the version.
  *
  * @tag Reports
  * @security cookie

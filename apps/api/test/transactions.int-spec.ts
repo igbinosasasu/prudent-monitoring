@@ -514,6 +514,99 @@ describe("starting from a past deal", () => {
     }
   });
 
+  it("lists newest first, investors in the order added and milestones in order", async () => {
+    const investee = await request(server)
+      .post("/api/organisations")
+      .set("origin", WEB_ORIGIN)
+      .set("cookie", cookies.analyst!)
+      .send({
+        kind: "investee",
+        name: "Ordering Traders",
+        sector: "Agriculture",
+        location: "Kano",
+        contactName: "Ada Obi",
+        contactEmail: "ada@ordering.example",
+      });
+    expect(investee.status).toBe(201);
+    const deal = (title: string, startsOn: string, investorId: string) => ({
+      ...alphaSesame(title),
+      investeeId: investee.body.id,
+      startsOn,
+      investments: [{ ...alphaSesame(title).investments[0]!, investorId }],
+      milestones: [
+        { title: "Lease the store", dueOn: "2027-02-28" },
+        { title: "First 100 tonnes in store", dueOn: "2027-03-31" },
+        { title: "All sesame sold", dueOn: "2027-11-30" },
+      ],
+    });
+    const older = await post(
+      cookies.analyst!,
+      deal("Older deal", "2027-01-01", ids.investorA!),
+    );
+    const newer = await post(
+      cookies.analyst!,
+      deal("Newer deal", "2027-02-01", ids.investorB!),
+    );
+    expect([older.status, newer.status]).toEqual([201, 201]);
+    // Investor A joins the newer deal after Investor B, so it comes second
+    // although its name sorts first.
+    const joined = await patch(cookies.analyst!, newer.body.id, {
+      investments: [
+        ...deal("Newer deal", "2027-02-01", ids.investorB!).investments,
+        { ...alphaSesame("x").investments[0]!, investorId: ids.investorA! },
+      ],
+    });
+    expect(joined.status).toBe(200);
+
+    const response = await request(server)
+      .get(`/api/transactions/past-deals?investeeId=${investee.body.id}`)
+      .set("cookie", cookies.analyst!);
+    expect(response.status).toBe(200);
+    const copy = {
+      location: "Kano",
+      activity: "Buy sesame from Kano farmers, clean it and sell to exporters.",
+      shortfallThresholdBps: 1_000,
+      milestoneTitles: [
+        "Lease the store",
+        "First 100 tonnes in store",
+        "All sesame sold",
+      ],
+    };
+    expect(response.body).toEqual([
+      {
+        id: newer.body.id,
+        reference: newer.body.reference,
+        title: "Newer deal",
+        commodity: { id: ids.sesame, name: "Sesame" },
+        startsOn: "2027-02-01",
+        status: "active",
+        investors: [
+          { id: ids.investorB, name: "Investor B" },
+          { id: ids.investorA, name: "Investor A" },
+        ],
+        copy: {
+          ...copy,
+          commodityId: ids.sesame,
+          investorIds: [ids.investorB, ids.investorA],
+        },
+      },
+      {
+        id: older.body.id,
+        reference: older.body.reference,
+        title: "Older deal",
+        commodity: { id: ids.sesame, name: "Sesame" },
+        startsOn: "2027-01-01",
+        status: "active",
+        investors: [{ id: ids.investorA, name: "Investor A" }],
+        copy: {
+          ...copy,
+          commodityId: ids.sesame,
+          investorIds: [ids.investorA],
+        },
+      },
+    ]);
+  });
+
   it("returns nothing for an investee with no deals", async () => {
     const created = await request(server)
       .post("/api/organisations")
