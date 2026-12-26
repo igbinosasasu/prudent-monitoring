@@ -11,6 +11,12 @@ import type { Primitive } from "typia";
 import type { HealthStatus } from "../../../../../../../apps/api/src/health/health.status";
 
 /**
+ * Says whether the API and its database are up, open to anyone.
+ *
+ * Answers 503 when the database does not reply within 2 seconds.
+ *
+ * @tag Health
+ *
  * @controller HealthController.read
  * @path GET /api/health
  * @accessor api.functional.api.health.read

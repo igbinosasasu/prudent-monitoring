@@ -12,9 +12,15 @@ import type { Uuid } from "../../../../../../../apps/api/src/reports/report.type
 export * as file from "./file/index";
 
 /**
+ * Shows an evidence file in the browser, for anyone signed in who may see its report.
+ *
  * The same file and the same check, shown in the browser rather than saved.
  * Only the four types read from the file's own bytes are ever stored, and
  * nosniff stops a browser treating them as anything else.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.view
  * @path GET /api/evidence/:id/view
  * @accessor api.functional.api.evidence.view

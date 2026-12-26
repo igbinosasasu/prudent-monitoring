@@ -11,7 +11,13 @@ import type { Primitive } from "typia";
 import type { OpenAlertCount } from "../../../../../../../../apps/api/src/risks/risk.types";
 
 /**
+ * Counts the open alerts the caller may see, for anyone signed in.
+ *
  * The number beside Alerts in the menu, for every portal.
+ *
+ * @tag Risks
+ * @security cookie
+ *
  * @controller RisksController.openCount
  * @path GET /api/alerts/open-count
  * @accessor api.functional.api.alerts.open_count.openCount

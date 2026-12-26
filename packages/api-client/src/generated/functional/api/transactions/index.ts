@@ -21,6 +21,11 @@ export * as reports from "./reports/index";
 export * as risks from "./risks/index";
 
 /**
+ * Lists the transactions the caller may see, for anyone signed in.
+ *
+ * @tag Transactions
+ * @security cookie
+ *
  * @controller TransactionsController.list
  * @path GET /api/transactions
  * @accessor api.functional.api.transactions.list
@@ -51,6 +56,11 @@ export namespace list {
 }
 
 /**
+ * Returns one transaction the caller may see, for anyone signed in.
+ *
+ * @tag Transactions
+ * @security cookie
+ *
  * @controller TransactionsController.read
  * @path GET /api/transactions/:id
  * @accessor api.functional.api.transactions.read
@@ -85,6 +95,11 @@ export namespace read {
 }
 
 /**
+ * Lists the alerts on one transaction, for anyone signed in who may see it.
+ *
+ * @tag Transactions
+ * @security cookie
+ *
  * @controller TransactionsController.alerts
  * @path GET /api/transactions/:id/alerts
  * @accessor api.functional.api.transactions.alerts
@@ -119,6 +134,11 @@ export namespace alerts {
 }
 
 /**
+ * Creates a transaction with its investments, for Prudent analysts and verifiers.
+ *
+ * @tag Transactions
+ * @security cookie
+ *
  * @controller TransactionsController.create
  * @path POST /api/transactions
  * @accessor api.functional.api.transactions.create
@@ -166,6 +186,11 @@ export namespace create {
 }
 
 /**
+ * Changes a transaction's details, for Prudent analysts and verifiers.
+ *
+ * @tag Transactions
+ * @security cookie
+ *
  * @controller TransactionsController.update
  * @path PATCH /api/transactions/:id
  * @accessor api.functional.api.transactions.update

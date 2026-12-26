@@ -6,6 +6,7 @@ import { requireWebOrigin } from "../access/origin-check";
 import { AUTH_BASE_PATH, SERVED_AUTH_PATHS, type Auth } from "../auth/auth";
 import { configureApp } from "../app.setup";
 import type { AppConfig } from "../config";
+import { serveApiDocs } from "./api-docs";
 
 // JSON bodies are small forms. Evidence files are multipart, read by the
 // upload route with its own size limit, so this limit never applies to them.
@@ -28,6 +29,9 @@ export function configureHttp(
   // errors and sign-in included. A route may only make it stricter.
   app.use(noStore);
   app.use(helmet());
+  // CORS is not enabled on purpose. The browser reaches the API only through
+  // the web app's own address, so no other site ever needs to read a reply,
+  // and without the headers the browser lets none do so.
   app.use(requireWebOrigin(config.webOrigin));
   // Only the auth endpoints in use are mounted, so any other Better Auth path,
   // including one a future version adds, falls through to the API's 404.
@@ -38,5 +42,6 @@ export function configureHttp(
     server.post(`${AUTH_BASE_PATH}${path}`, authHandler);
   }
   app.useBodyParser("json", { limit: JSON_BODY_LIMIT });
+  serveApiDocs(app);
   return configureApp(app);
 }

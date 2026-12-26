@@ -15,6 +15,12 @@ import { RepaymentsService } from "./repayments.service";
 export class RepaymentsController {
   constructor(private readonly repayments: RepaymentsService) {}
 
+  /**
+   * Records a repayment against an investment, for Prudent analysts and verifiers.
+   *
+   * @tag Repayments
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("investments/:id/repayments")
   record(
@@ -25,6 +31,12 @@ export class RepaymentsController {
     return this.repayments.record(scope, id, input);
   }
 
+  /**
+   * Reverses a recorded repayment, for Prudent analysts and verifiers.
+   *
+   * @tag Repayments
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("repayments/:id/reversal")
   reverse(
@@ -35,6 +47,12 @@ export class RepaymentsController {
     return this.repayments.reverse(scope, id, input);
   }
 
+  /**
+   * Closes an investment, for Prudent analysts and verifiers.
+   *
+   * @tag Repayments
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Post("investments/:id/close")
   close(

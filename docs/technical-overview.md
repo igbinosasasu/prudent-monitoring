@@ -139,6 +139,45 @@ some of them after they were built.
   before transport, storage and other costs. Where an input is missing the
   API returns the reason, never a zero.
 
+## Security
+
+What protects the API:
+
+- Every route declares the roles that may use it or that it is public, and a
+  global guard refuses any route that declares neither. A record outside
+  someone's view answers 404, as if it did not exist.
+- The session is an HttpOnly, SameSite=Lax cookie, Secure over https, read
+  from the database on every request, so signing out takes effect at once.
+- Requests that change data are accepted only with the web app's Origin.
+  CORS is not enabled: the browser only uses the web app's own address, so
+  no other site can read a reply.
+- Sign-in is limited to 10 attempts a minute per visitor address. Evidence
+  uploads (30 a minute) and price refreshes (5 a minute) are limited per
+  signed-in person, so an office sharing one address is not punished.
+- Inputs are validated at the edge by typia; every error leaves in one shape
+  with a sentence a person can act on, and a 500 never carries SQL or a stack.
+- helmet's default headers, including its content security policy, apply to
+  every reply, and every reply is marked private and not to be stored.
+- The API's database pool waits at most 10 seconds to connect, 15 seconds per
+  statement and 30 seconds idle inside a transaction. Migrations, the seed and
+  the demo reset have no statement limit. A dropped idle connection is logged,
+  not fatal.
+- `/api/health` asks the database `select 1` and answers 503 if it gets no
+  reply within 2 seconds, so Railway does not send traffic to a deploy that
+  cannot reach it.
+- The API docs at `/api/docs` are public on purpose: they show route shapes,
+  never data, and "Try it out" runs as whoever is signed in.
+
+Known limits:
+
+- Request limits are counted in memory, so they are per instance and reset
+  on restart. More than one API instance would need a shared store such as
+  Redis.
+- Someone calling the Railway address directly, not through Vercel, can set
+  `x-vercel-forwarded-for` and get a fresh sign-in limit for each value.
+- Error responses are described once in the docs' introduction, not per
+  route: Nestia documents an error body only with a decorator on every route.
+
 ## Known limitations
 
 - Not deployed yet; the deployment steps follow the providers' documents but
@@ -153,10 +192,10 @@ some of them after they were built.
   cannot be edited, only followed by a newer one.
 - The sign-in limit is kept in memory per instance. It counts by the address
   in `x-vercel-forwarded-for`, because Railway's edge overwrites the usual
-  `x-forwarded-for` and `x-real-ip`. Vercel does not list that header among
-  those it sends to an external rewrite, so it is unproven until the live
-  test. Someone calling the Railway address directly can fake it and get a
-  fresh limit for each value.
+  `x-forwarded-for` and `x-real-ip`. On the live site the 11th attempt in a
+  minute is refused, and a second visitor on another network keeps their own
+  limit. Someone calling the Railway address directly can fake the header and
+  get a fresh limit for each value.
 - IMF data may not be reused commercially without permission.
 - "Raise a risk" lists reports whose newest version is published. A report
   with an amendment in progress drops out of the list until it is published

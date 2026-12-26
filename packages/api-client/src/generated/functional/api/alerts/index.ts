@@ -18,7 +18,11 @@ export * as open_count from "./open_count/index";
 export * as recommendations from "./recommendations/index";
 
 /**
- * Every alert the person may see, open first, with recommendations.
+ * Lists every alert the caller may see, open first, with recommendations, for anyone signed in.
+ *
+ * @tag Risks
+ * @security cookie
+ *
  * @controller RisksController.alerts
  * @path GET /api/alerts
  * @accessor api.functional.api.alerts.alerts
@@ -49,6 +53,11 @@ export namespace alerts {
 }
 
 /**
+ * Closes an alert, for verifiers.
+ *
+ * @tag Risks
+ * @security cookie
+ *
  * @controller RisksController.close
  * @path POST /api/alerts/:id/close
  * @accessor api.functional.api.alerts.close

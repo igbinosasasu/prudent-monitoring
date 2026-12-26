@@ -10,6 +10,12 @@ import type { Commodity } from "./commodity.types";
 export class CommoditiesController {
   constructor(private readonly commodities: CommoditiesRepository) {}
 
+  /**
+   * Lists every commodity, for Prudent analysts and verifiers.
+   *
+   * @tag Market
+   * @security cookie
+   */
   @Roles(...PRUDENT_ROLES)
   @TypedRoute.Get()
   list(): Promise<Commodity[]> {

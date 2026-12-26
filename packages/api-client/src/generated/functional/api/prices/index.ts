@@ -14,7 +14,13 @@ import type {
 } from "../../../../../../../apps/api/src/market/market.types";
 
 /**
- * Prices for every commodity the person may see. Never calls an outside source.
+ * Lists prices for every commodity the caller may see, for anyone signed in.
+ *
+ * Never calls an outside source.
+ *
+ * @tag Market
+ * @security cookie
+ *
  * @controller MarketController.list
  * @path GET /api/prices
  * @accessor api.functional.api.prices.list
@@ -45,7 +51,13 @@ export namespace list {
 }
 
 /**
- * Fetches every outside price and rate now, and says how each went.
+ * Fetches every outside price and rate now and says how each went, for Prudent analysts and verifiers.
+ *
+ * Limited to 5 a minute per person.
+ *
+ * @tag Market
+ * @security cookie
+ *
  * @controller MarketController.refresh
  * @path POST /api/prices/refresh
  * @accessor api.functional.api.prices.refresh

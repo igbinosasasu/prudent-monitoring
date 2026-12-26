@@ -14,6 +14,9 @@ its own records.
   [access control](docs/decisions/0003-access-control.md)
 - Design system: [docs/design-system.md](docs/design-system.md)
 - Deployment: [docs/deployment.md](docs/deployment.md)
+- API docs: https://prudent-monitoring-sasu.vercel.app/api/docs (locally
+  http://localhost:3000/api/docs). Sign in on the web app first, then "Try it
+  out" runs as you.
 
 ## Test it in ten minutes
 
@@ -153,7 +156,8 @@ Taken from the `@Roles` on each route and the rules in
 only the transactions it invested in, and its own money in them.
 
 Every API route declares the roles that may use it, or that it is public; a
-route that declares neither is refused. Only `/api/health` is public. Prudent
+route that declares neither is refused. Only `/api/health` and the API docs
+at `/api/docs` are public; the docs show route shapes, never data. Prudent
 sees every transaction, an investee sees its own, and an investor sees those it
 has invested in, including closed investments, with its own outstanding
 principal only. A record outside someone's view answers 404, exactly as if it

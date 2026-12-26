@@ -18,6 +18,11 @@ import type {
 } from "../../../../../../../apps/api/src/organisations/organisation.types";
 
 /**
+ * Lists organisations matching the query, for Prudent analysts and verifiers.
+ *
+ * @tag Organisations
+ * @security cookie
+ *
  * @controller OrganisationsController.list
  * @path GET /api/organisations
  * @accessor api.functional.api.organisations.list
@@ -63,6 +68,11 @@ export namespace list {
 }
 
 /**
+ * Finds organisations by name, for Prudent analysts and verifiers.
+ *
+ * @tag Organisations
+ * @security cookie
+ *
  * @controller OrganisationsController.search
  * @path GET /api/organisations/search
  * @accessor api.functional.api.organisations.search
@@ -108,6 +118,11 @@ export namespace search {
 }
 
 /**
+ * Returns one organisation, for Prudent analysts and verifiers.
+ *
+ * @tag Organisations
+ * @security cookie
+ *
  * @controller OrganisationsController.read
  * @path GET /api/organisations/:id
  * @accessor api.functional.api.organisations.read
@@ -142,6 +157,11 @@ export namespace read {
 }
 
 /**
+ * Creates an investor or investee organisation, for Prudent analysts and verifiers.
+ *
+ * @tag Organisations
+ * @security cookie
+ *
  * @controller OrganisationsController.create
  * @path POST /api/organisations
  * @accessor api.functional.api.organisations.create
@@ -189,6 +209,11 @@ export namespace create {
 }
 
 /**
+ * Changes an organisation's details, for Prudent analysts and verifiers.
+ *
+ * @tag Organisations
+ * @security cookie
+ *
  * @controller OrganisationsController.update
  * @path PATCH /api/organisations/:id
  * @accessor api.functional.api.organisations.update

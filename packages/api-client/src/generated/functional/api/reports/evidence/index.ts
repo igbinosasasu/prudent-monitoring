@@ -15,6 +15,13 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
+ * Adds one evidence file of up to 4 MB to a report, for Prudent analysts and verifiers.
+ *
+ * Limited to 30 a minute per person.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.addEvidence
  * @path POST /api/reports/:id/evidence
  * @accessor api.functional.api.reports.evidence.addEvidence
@@ -58,6 +65,11 @@ export namespace addEvidence {
 }
 
 /**
+ * Removes an evidence file from a report, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.removeEvidence
  * @path DELETE /api/reports/:id/evidence/:evidenceId
  * @accessor api.functional.api.reports.evidence.removeEvidence

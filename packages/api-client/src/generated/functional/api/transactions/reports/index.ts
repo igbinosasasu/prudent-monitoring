@@ -16,6 +16,11 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
+ * Lists the reports on a transaction that the caller may see, for anyone signed in.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.forTransaction
  * @path GET /api/transactions/:id/reports
  * @accessor api.functional.api.transactions.reports.forTransaction
@@ -50,6 +55,11 @@ export namespace forTransaction {
 }
 
 /**
+ * Starts a draft report on a transaction, for Prudent analysts and verifiers.
+ *
+ * @tag Reports
+ * @security cookie
+ *
  * @controller ReportsController.create
  * @path POST /api/transactions/:id/reports
  * @accessor api.functional.api.transactions.reports.create

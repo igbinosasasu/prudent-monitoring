@@ -149,8 +149,6 @@ export class TransactionsRepository {
     return { investments: visible, repayments: paid };
   }
 
-  /** Call only for a transaction the scope can see; milestones carry no amounts. */
-  /** Superseded versions were published too, so publishedAt is the test. */
   /** Titles of the given milestones that a report version mentions. */
   async milestonesInReports(
     executor: DatabaseExecutor,
@@ -165,6 +163,7 @@ export class TransactionsRepository {
     return rows.map((row) => row.title);
   }
 
+  /** Superseded versions were published too, so publishedAt is the test. */
   async hasPublishedReport(
     executor: DatabaseExecutor,
     transactionId: string,

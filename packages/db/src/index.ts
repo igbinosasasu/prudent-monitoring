@@ -1,5 +1,6 @@
 export {
   createDatabase,
+  type ConnectionLimits,
   type Database,
   type DatabaseExecutor,
 } from "./client.js";

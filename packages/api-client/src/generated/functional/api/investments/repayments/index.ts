@@ -13,6 +13,11 @@ import type { Uuid } from "../../../../../../../../apps/api/src/reports/report.t
 import type { TransactionDetail } from "../../../../../../../../apps/api/src/transactions/transaction.types";
 
 /**
+ * Records a repayment against an investment, for Prudent analysts and verifiers.
+ *
+ * @tag Repayments
+ * @security cookie
+ *
  * @controller RepaymentsController.record
  * @path POST /api/investments/:id/repayments
  * @accessor api.functional.api.investments.repayments.record
