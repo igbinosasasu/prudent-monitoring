@@ -18,6 +18,23 @@ for their own transactions.
 To try the API, open the docs on the web app's address, run **Sign in** with
 a demo account below, then try any route.
 
+```mermaid
+flowchart LR
+  B["Browser"] --> W["Next.js web app on Vercel"]
+  W -- "/api" --> O
+  subgraph API["NestJS API on Railway"]
+    O["Origin check on changes"] --> G["Access guard"] --> C["Input check"] --> S["Service"]
+  end
+  S --> P[("PostgreSQL on Railway")]
+  S --> R[("Private R2: evidence")]
+  S -- "hourly" --> I["IMF prices"]
+  S -- "hourly" --> X["Exchange rate service"]
+  H["GitHub"] -- "every push" --> CI["GitHub Actions: lint, types, build, tests"]
+  H -. "deploy from main" .-> W & API
+```
+
+How the tables relate is in the [data model](docs/data-model.md).
+
 ## Test it in ten minutes
 
 The live password is shared privately. Every account below uses it.
@@ -116,6 +133,7 @@ The API refuses to start, and names what is missing, unless `DATABASE_URL`,
 - [Technical overview](docs/technical-overview.md): the page to read first
 - [Requirements](docs/requirements.md): each requirement of the brief and the test that proves it
 - [Security](docs/security.md), [production roadmap](docs/production-roadmap.md) and [adding a risk rule](docs/adding-a-risk-rule.md)
+- [Data model](docs/data-model.md): the tables, how they relate and the rules the database enforces
 - [Developer guide](docs/development.md): layout, demo data, who sees what, prices, tests and the database
 - Decisions: [money as whole numbers](docs/decisions/0001-money-as-whole-numbers.md), [report versions and verification](docs/decisions/0002-report-versions-and-verification.md), [access control](docs/decisions/0003-access-control.md), [hosting](docs/decisions/0004-hosting.md)
 - [Design system](docs/design-system.md) and [deployment](docs/deployment.md)

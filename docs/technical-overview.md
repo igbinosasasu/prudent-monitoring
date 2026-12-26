@@ -12,24 +12,28 @@ live at https://prudent-monitoring-sasu.vercel.app.
 
 ```mermaid
 flowchart LR
-  B["Browser"] --> V["Vercel: Next.js web app"]
-  V -- "/api rewrite" --> A["Railway: NestJS API"]
-  A --> P[("PostgreSQL on Railway")]
-  A --> R[("Cloudflare R2: private evidence")]
-  A -- "hourly" --> I["IMF commodity prices"]
-  A -- "hourly" --> E["ExchangeRate-API: naira rate"]
+  B["Browser"] --> W["Next.js web app on Vercel"]
+  W -- "/api" --> O
+  subgraph API["NestJS API on Railway"]
+    O["Origin check on changes"] --> G["Access guard"] --> C["Input check"] --> S["Service"]
+  end
+  S --> P[("PostgreSQL on Railway")]
+  S --> R[("Private R2: evidence")]
+  S -- "hourly" --> I["IMF prices"]
+  S -- "hourly" --> X["Exchange rate service"]
+  H["GitHub"] -- "every push" --> CI["GitHub Actions: lint, types, build, tests"]
+  H -. "deploy from main" .-> W & API
 ```
 
-| Part        | Choice                                                                                 |
-| ----------- | -------------------------------------------------------------------------------------- |
-| Workspace   | pnpm and Turborepo, TypeScript strict throughout                                       |
-| API         | NestJS 11 with Nestia: typed routes, typia validation at the edge                      |
-| Database    | PostgreSQL 18, Drizzle ORM, migrations written and reviewed as SQL                     |
-| Sign-in     | Better Auth 1.7.32, cookie sessions                                                    |
-| Web         | Next.js 16 App Router, TanStack Query, Tailwind 4, Base UI, Recharts                   |
-| Shared code | `packages/domain` (business rules), `db`, `ui`, `api-client`, `market-data`, `storage` |
-| Tests       | Vitest (unit and PostgreSQL integration), Playwright (browser)                         |
-| Hosting     | Web on Vercel, API and PostgreSQL on Railway, evidence in Cloudflare R2                |
+| Part        | Choice                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------- |
+| Workspace   | pnpm and Turborepo, TypeScript strict throughout                                                        |
+| API         | NestJS 11 with Nestia: typed routes, typia validation at the edge                                       |
+| Database    | PostgreSQL 18, Drizzle ORM, migrations written and reviewed as SQL; see the [data model](data-model.md) |
+| Sign-in     | Better Auth 1.7.32, cookie sessions                                                                     |
+| Web         | Next.js 16 App Router, TanStack Query, Tailwind 4, Base UI, Recharts                                    |
+| Shared code | `packages/domain` (business rules), `db`, `ui`, `api-client`, `market-data`, `storage`                  |
+| Tests       | Vitest (unit and PostgreSQL integration), Playwright (browser)                                          |
 
 ## Key decisions and trade-offs
 
@@ -48,15 +52,12 @@ flowchart LR
 
 ## Frontend
 
-- Three role portals built from one component set in `packages/ui`.
+- Three role portals built from one component set in `packages/ui`, following [the design system](design-system.md).
 - Charts whose titles are questions ("Is procurement on track?"), each with a table of the same figures.
 - Modals that become bottom sheets on phones, and tables that become two-line lists.
 - Loading skeletons the size of the page, so nothing moves when figures arrive (tested at 390 and 1440px).
 - Naira fields that add separators as you type and show the amount in words.
-- Light and dark themes; D switches between them.
-- Keyboard use: visible focus, table rows that are real links, and dialogs that return focus to where you were.
-
-The look follows [the design system](design-system.md).
+- Light and dark themes (D switches), and keyboard use: visible focus, table rows that are real links, and dialogs that return focus to where you were.
 
 ## Security
 
@@ -116,12 +117,13 @@ About 18 hours of development over two and a half days. Counting planning, desig
 7. The portfolio route reads each transaction in turn: fine for tens, slow for thousands.
 8. A transaction has a `cancelled` status in the database, but nothing in the app sets it, because the brief does not ask for cancelling.
 
-Smaller gaps are listed in the [roadmap](production-roadmap.md#smaller-gaps).
-
 ## Next
 
 1. Email alerts and a licensed price feed for every commodity.
 2. Account management: invitations, password reset and multi-factor sign-in.
 3. Redis for limits and a job queue, so the API can run as more than one instance.
 
-How I would take it to production, on AWS, is in [docs/production-roadmap.md](production-roadmap.md).
+How I would take it to production on AWS, and the [smaller gaps](production-roadmap.md#smaller-gaps), are in [docs/production-roadmap.md](production-roadmap.md).
+
+AI comes after that, and none of it is built. AI drafts and explains, tested code
+calculates and a person approves: see [docs/ai-roadmap.md](ai-roadmap.md).
