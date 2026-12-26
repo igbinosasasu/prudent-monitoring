@@ -8,15 +8,23 @@ see the published figures, the alerts the rules raise, Prudent's
 recommendations, the repayments and the market prices. Each party sees only
 its own records.
 
-- Technical overview: [docs/technical-overview.md](docs/technical-overview.md)
+| Live         | Address                                                          |
+| ------------ | ---------------------------------------------------------------- |
+| Web app      | https://prudent-monitoring-sasu.vercel.app                       |
+| API docs     | https://prudent-monitoring-sasu.vercel.app/api/docs              |
+| OpenAPI JSON | https://prudent-monitoring-sasu.vercel.app/api/docs/openapi.json |
+| API (direct) | https://prudent-monitoring-production.up.railway.app             |
+
+To try the API, open the docs on the web app's address, run **Sign in** with
+a demo account below, then try any route. Locally the same page is at
+http://localhost:3000/api/docs.
+
+- [Technical overview](docs/technical-overview.md): stack, data sources, AI
+  use, decisions, tests and known limitations
 - Decisions: [money as whole numbers](docs/decisions/0001-money-as-whole-numbers.md),
   [report versions and verification](docs/decisions/0002-report-versions-and-verification.md),
   [access control](docs/decisions/0003-access-control.md)
-- Design system: [docs/design-system.md](docs/design-system.md)
-- Deployment: [docs/deployment.md](docs/deployment.md)
-- API docs: https://prudent-monitoring-sasu.vercel.app/api/docs (locally
-  http://localhost:3000/api/docs). Sign in on the web app first, then "Try it
-  out" runs as you.
+- [Design system](docs/design-system.md) and [deployment](docs/deployment.md)
 
 ## Test it in ten minutes
 
@@ -61,7 +69,7 @@ The live password is shared privately. Every account below uses it.
 ```text
 apps/api              NestJS with Nestia, port 3001, every route under /api
 apps/web              Next.js App Router, Tailwind, port 3000
-apps/e2e              Playwright end-to-end flow
+apps/e2e              Playwright browser tests
 packages/api-client   typed client generated from the API controllers
 packages/domain       business rules as pure functions, no framework
 packages/market-data  outside price sources: IMF prices and the NGN rate
@@ -73,6 +81,9 @@ packages/config       shared ESLint and TypeScript settings
 ## Setup from a fresh clone
 
 Needs Node 24 (`.nvmrc`), pnpm 10.33.4 through Corepack, and Docker.
+PostgreSQL listens on host port 5433, not 5432, so a `DATABASE_URL` on this
+machine cannot reach another project's database by accident. The container
+creates both `prudent` and `prudent_test`.
 
 ```bash
 corepack enable
@@ -173,13 +184,14 @@ access check as download: an investor or investee sees only files on published
 versions of its own transactions. Report history outside Prudent shows only
 published facts, never a sent-back note or a round number. An
 investor sees only its own repayments; the investee sees every repayment on its
-transactions. Both read every recommendation on the alerts they can see. Rules raise alerts
-for procurement behind plan, stock cover below 1.00, an overdue milestone and
-today's price 10% or more below the projected selling price (critical when it
-is also below the procurement price). Rule alerts resolve by themselves; a risk
-raised by a verifier stays open until a verifier closes it with a note, and
-both are audited. Risks are re-checked after every price refresh, when the API
-starts and every hour, so an overdue milestone
+transactions. Both read every recommendation on the alerts they can see.
+
+Rules raise alerts for procurement behind plan, stock cover below 1.00, an
+overdue milestone and today's price 10% or more below the projected selling
+price (critical when it is also below the procurement price). Rule alerts
+resolve by themselves; a risk raised by a verifier stays open until a verifier
+closes it with a note, and both are audited. Risks are re-checked after every
+price refresh, when the API starts and every hour, so an overdue milestone
 raises its alert without anyone acting; a Postgres advisory lock lets only one
 API instance run the check at a time.
 
@@ -195,14 +207,10 @@ background, so no page waits on an outside service. A failed fetch is logged
 and the last price stays. Prudent can press Refresh now on `/prudent/prices`,
 and records sesame and lithium prices there by hand. A price older than its
 commodity's limit is marked out of date: 60 days for soybeans, because the IMF
-publishes about two weeks after a month ends, and 45 for the others. Each person sees prices
-only for the commodities in their transactions. The tests answer every fetch
+publishes about two weeks after a month ends, and 45 for the others. Each
+person sees prices only for the commodities in their transactions. The tests answer every fetch
 from saved responses in `packages/market-data/test/fixtures` and never call
 the live services.
-
-PostgreSQL listens on host port 5433, not 5432, so a `DATABASE_URL` on this
-machine cannot reach another project's database by accident. The container
-creates both `prudent` and `prudent_test`.
 
 ## Commands
 
@@ -214,7 +222,7 @@ creates both `prudent` and `prudent_test`.
 | `pnpm typecheck`    | TypeScript across every package                                      |
 | `pnpm test`         | Unit tests (Vitest)                                                  |
 | `pnpm test:int`     | Database, then API, integration tests                                |
-| `pnpm test:e2e`     | The brief's workflow in a browser, on its own database (see below)   |
+| `pnpm test:e2e`     | Browser tests, on their own database (see below)                     |
 | `pnpm db:seed`      | Creates the demo organisations and people                            |
 | `pnpm demo:seed`    | Adds the three demo transactions to an empty database                |
 | `pnpm demo:reset`   | Rebuilds the database with demo data (needs `ALLOW_DEMO_RESET=true`) |
@@ -223,14 +231,33 @@ creates both `prudent` and `prudent_test`.
 | `pnpm db:generate`  | Writes a migration after a schema change                             |
 | `pnpm db:migrate`   | Applies pending migrations to `DATABASE_URL`                         |
 
+## Tests
+
+| Kind        | Name                          | Needs      | Command         |
+| ----------- | ----------------------------- | ---------- | --------------- |
+| Unit        | `name.spec.ts`                | Nothing    | `pnpm test`     |
+| Integration | `name.int-spec.ts`            | PostgreSQL | `pnpm test:int` |
+| Browser     | `apps/e2e/tests/name.spec.ts` | Both apps  | `pnpm test:e2e` |
+
+The API's tests are in `apps/api/test` and run against the compiled
+`dist`, because typia's validators are written in at build time.
+
 `pnpm test:e2e` builds the API, rebuilds a database called `prudent_e2e` with
 the demo data, starts the API on port 3301 and a production build of the web
-app on 3300, and runs one Playwright flow through the brief's eight steps
-across all three portals. It also checks that Investor A gets "not found" for
-Investor B's transaction, that a verifier cannot verify a report they wrote,
-and that the next person to sign in on the same browser sees nothing of the
-last. The first run needs `pnpm --filter @prudent/e2e exec playwright install
-chromium`.
+app on 3300, signs each demo person in once, and runs five files on one
+worker:
+
+| File                    | Checks                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------- |
+| `deal-flow.spec.ts`     | The brief's eight steps across the three portals, in order                               |
+| `access.spec.ts`        | Signed-out visitors, each role's portal, another investor's deal, a shared browser       |
+| `report-review.spec.ts` | An author cannot verify their own report; an amendment leaves the published one readable |
+| `risks.spec.ts`         | Only a verifier raises a risk by hand                                                    |
+| `layout.spec.ts`        | Pages do not move while loading, on phone and desktop                                    |
+
+Each file also passes alone, for example `pnpm --filter @prudent/e2e exec
+playwright test tests/access.spec.ts`. The first run needs `pnpm --filter
+@prudent/e2e exec playwright install chromium`.
 
 The generated client is committed. CI regenerates it and fails if anything
 differs, so a controller change and its client always land together.

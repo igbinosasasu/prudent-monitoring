@@ -1,6 +1,7 @@
 {
   "name": "prudent-monitoring",
-  "version": "0.0.1",
+  "version": "1.0.0",
+  "license": "UNLICENSED",
   "private": true,
   "scripts": {
     "bootstrap": "for dir in apps/api apps/web packages/db; do cp -n $dir/.env.example $dir/.env || true; done && pnpm db:migrate && pnpm db:seed",

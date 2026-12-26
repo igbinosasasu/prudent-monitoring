@@ -5,7 +5,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/index.ts"],
+      exclude: ["src/**/*.spec.ts", "src/index.ts"],
       reporter: [["text", { skipFull: false }]],
       thresholds: {
         lines: 100,

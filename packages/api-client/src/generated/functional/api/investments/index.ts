@@ -14,7 +14,7 @@ import type { TransactionDetail } from "../../../../../../../apps/api/src/transa
 export * as repayments from "./repayments/index";
 
 /**
- * Closes an investment, for Prudent analysts and verifiers.
+ * Closes a fully repaid investment, for Prudent analysts and verifiers.
  *
  * @tag Repayments
  * @security cookie

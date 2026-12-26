@@ -18,6 +18,7 @@ pnpm and Turborepo workspace. `apps/api` is NestJS with Nestia on port 3001,
 - Nothing unused: files, packages, exports or placeholder text.
 - Solve the problem fully with as few parts as it needs.
 - Every screen follows `docs/design-system.md`.
+- Tests: `name.spec.ts` needs no database, `name.int-spec.ts` needs PostgreSQL, and browser tests are `apps/e2e/tests/name.spec.ts`.
 - Web data access uses per-feature `queryOptions` and hooks over the generated
   client.
 

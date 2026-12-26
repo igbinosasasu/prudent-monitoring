@@ -75,7 +75,7 @@ export class ReportsController {
   }
 
   /**
-   * Lists reports waiting for verification, for Prudent analysts and verifiers.
+   * Lists reports in review or verified and not yet published, for Prudent analysts and verifiers.
    *
    * @tag Reports
    * @security cookie
@@ -102,7 +102,7 @@ export class ReportsController {
   }
 
   /**
-   * Saves changes to a draft report, for Prudent analysts and verifiers.
+   * Saves changes to a draft report, for the Prudent analyst or verifier who wrote it.
    *
    * @tag Reports
    * @security cookie
@@ -118,7 +118,7 @@ export class ReportsController {
   }
 
   /**
-   * Submits a draft report for verification, for Prudent analysts and verifiers.
+   * Submits a draft report for verification, for the Prudent analyst or verifier who wrote it.
    *
    * @tag Reports
    * @security cookie
@@ -133,7 +133,7 @@ export class ReportsController {
   }
 
   /**
-   * Verifies a submitted report, for Prudent analysts and verifiers.
+   * Verifies a report in review, for a verifier who did not write the version.
    *
    * @tag Reports
    * @security cookie
@@ -148,7 +148,7 @@ export class ReportsController {
   }
 
   /**
-   * Sends a submitted report back with a reason, for Prudent analysts and verifiers.
+   * Sends a report in review or verified back with a reason, for a verifier who did not write the version.
    *
    * @tag Reports
    * @security cookie
@@ -164,7 +164,7 @@ export class ReportsController {
   }
 
   /**
-   * Shows what investors will see once the report is published, for Prudent analysts and verifiers.
+   * Shows what publishing a verified version would change, for verifiers.
    *
    * @tag Reports
    * @security cookie
@@ -179,7 +179,7 @@ export class ReportsController {
   }
 
   /**
-   * Publishes a verified report to investors, for Prudent analysts and verifiers.
+   * Publishes a verified version to investors, for a verifier who did not write it.
    *
    * @tag Reports
    * @security cookie
@@ -194,7 +194,7 @@ export class ReportsController {
   }
 
   /**
-   * Starts an amendment to a published report, for Prudent analysts and verifiers.
+   * Starts an amendment to a published report with no version in progress, for Prudent analysts and verifiers.
    *
    * @tag Reports
    * @security cookie
@@ -210,7 +210,7 @@ export class ReportsController {
   }
 
   /**
-   * Adds one evidence file of up to 4 MB to a report, for Prudent analysts and verifiers.
+   * Adds one evidence file of up to 4 MB to a draft report, for the person who wrote the draft.
    *
    * Limited to 30 a minute per person.
    *
@@ -230,7 +230,7 @@ export class ReportsController {
   }
 
   /**
-   * Removes an evidence file from a report, for Prudent analysts and verifiers.
+   * Removes an evidence file from a draft report, for the person who wrote the draft.
    *
    * @tag Reports
    * @security cookie

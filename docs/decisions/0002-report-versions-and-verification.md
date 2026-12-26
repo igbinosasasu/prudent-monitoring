@@ -37,8 +37,8 @@ verification and amendment.
   who wrote it, who verified it and why.
 - Sending back or amending costs a new verification round; that is intended.
 
-Tests: `report-workflow.test.ts`, the "submitted reports" database tests, and
-`reports.int-test.ts` ("refuses an author who verifies or publishes their own
+Tests: `report-workflow.spec.ts`, the "submitted reports" database tests, and
+`reports.int-spec.ts` ("refuses an author who verifies or publishes their own
 version, even as a verifier", "never lets a change to the terms and a
 publication at the same moment both pass"). The end-to-end flow checks the
 same rule in the browser.

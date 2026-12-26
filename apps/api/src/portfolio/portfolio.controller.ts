@@ -31,7 +31,7 @@ export class PortfolioController {
   }
 
   /**
-   * Lists recent activity across Prudent, a page at a time, for Prudent analysts and verifiers.
+   * Lists recorded actions, for one transaction or all, a page at a time, for Prudent analysts and verifiers.
    *
    * @tag Portfolio
    * @security cookie

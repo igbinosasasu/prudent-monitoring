@@ -29,7 +29,7 @@ export * as portfolio from "./portfolio/index";
 export * as prices from "./prices/index";
 
 /**
- * Lists recent activity across Prudent, a page at a time, for Prudent analysts and verifiers.
+ * Lists recorded actions, for one transaction or all, a page at a time, for Prudent analysts and verifiers.
  *
  * @tag Portfolio
  * @security cookie

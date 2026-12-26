@@ -56,7 +56,7 @@ export class MarketController {
   }
 
   /**
-   * Records a commodity price by hand, for Prudent analysts and verifiers.
+   * Records a price by hand for a commodity with no outside source, for Prudent analysts and verifiers.
    *
    * @tag Market
    * @security cookie

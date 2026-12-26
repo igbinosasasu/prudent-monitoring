@@ -246,54 +246,37 @@ export class TransactionsRepository {
 
   /** An investee's newest transactions first, with what a new deal may copy. */
   async pastDeals(investeeId: string, limit: number) {
-    const { db } = this.connection;
-    const deals = await db
-      .select({
-        id: transactions.id,
-        reference: transactions.reference,
-        title: transactions.title,
-        commodity: { id: commodities.id, name: commodities.name },
-        startsOn: transactions.startsOn,
-        status: transactions.status,
-        location: transactions.location,
-        activity: transactions.activity,
-        shortfallThresholdBps: transactions.shortfallThresholdBps,
-      })
-      .from(transactions)
-      .innerJoin(commodities, eq(commodities.id, transactions.commodityId))
-      .where(eq(transactions.investeeId, investeeId))
-      .orderBy(desc(transactions.startsOn), desc(transactions.createdAt))
-      .limit(limit);
-    if (deals.length === 0) return [];
-    const ids = deals.map((deal) => deal.id);
-    const [investors, titles] = await Promise.all([
-      db
-        .select({
-          transactionId: investments.transactionId,
-          id: organisations.id,
-          name: organisations.name,
-        })
-        .from(investments)
-        .innerJoin(organisations, eq(organisations.id, investments.investorId))
-        .where(inArray(investments.transactionId, ids))
-        .orderBy(asc(investments.createdAt), asc(investments.id)),
-      db
-        .select({
-          transactionId: milestones.transactionId,
-          title: milestones.title,
-        })
-        .from(milestones)
-        .where(inArray(milestones.transactionId, ids))
-        .orderBy(asc(milestones.position)),
-    ]);
-    return deals.map((deal) => ({
+    const deals = await this.connection.db.query.transactions.findMany({
+      columns: {
+        id: true,
+        reference: true,
+        title: true,
+        startsOn: true,
+        status: true,
+        location: true,
+        activity: true,
+        shortfallThresholdBps: true,
+      },
+      with: {
+        commodity: { columns: { id: true, name: true } },
+        investments: {
+          columns: {},
+          with: { investor: { columns: { id: true, name: true } } },
+          orderBy: [asc(investments.createdAt), asc(investments.id)],
+        },
+        milestones: {
+          columns: { title: true },
+          orderBy: [asc(milestones.position)],
+        },
+      },
+      where: eq(transactions.investeeId, investeeId),
+      orderBy: [desc(transactions.startsOn), desc(transactions.createdAt)],
+      limit,
+    });
+    return deals.map(({ investments: held, milestones: steps, ...deal }) => ({
       ...deal,
-      investors: investors
-        .filter((row) => row.transactionId === deal.id)
-        .map(({ id, name }) => ({ id, name })),
-      milestoneTitles: titles
-        .filter((row) => row.transactionId === deal.id)
-        .map((row) => row.title),
+      investors: held.map((investment) => investment.investor),
+      milestoneTitles: steps.map((step) => step.title),
     }));
   }
 

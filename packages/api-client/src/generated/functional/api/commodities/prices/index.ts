@@ -15,7 +15,7 @@ import type {
 import type { Uuid } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
- * Records a commodity price by hand, for Prudent analysts and verifiers.
+ * Records a price by hand for a commodity with no outside source, for Prudent analysts and verifiers.
  *
  * @tag Market
  * @security cookie

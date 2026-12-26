@@ -34,12 +34,25 @@ const config: INestiaConfig = {
     info: {
       title: "Prudent Monitoring API",
       description: [
-        "The API behind the Prudent Monitoring web app: transactions, field reports, repayments, risks, market prices and portfolios.",
+        "The API behind the Prudent Monitoring web app: transactions, field reports, repayments, risks, market prices and portfolios, for Prudent staff, investors and investees.",
         "",
-        "To try a signed-in route, sign in on the web app, then open these docs on the same address, such as https://prudent-monitoring-sasu.vercel.app/api/docs. The browser sends your session cookie with every request. Routes that change data also need the web app's Origin, which the browser sends from that address.",
+        "## Try it",
         "",
-        'Every error has the same shape: `{ "statusCode": 404, "error": "Not Found", "message": "A sentence a person can act on." }`, with `fields` (a list of `{ path, message }`) when some fields need correcting. 401 means sign in first, 403 means your role cannot do this or the request did not come from the web app, 404 means the record does not exist or is not yours to see, and 429 means too many requests in a minute.',
+        "1. Open this page on the web app's address, the first server listed below, at `/api/docs`.",
+        "2. Run **Sign in** (`POST /api/auth/sign-in/email`) with a demo account's email and password. The reply sets the session cookie.",
+        "3. Try any route. Your browser sends the cookie with each request, so routes answer as that person.",
+        "",
+        "The **Authorize** button is not needed: a page cannot set a cookie by hand, so signing in is the only way in. Routes that change data also need the web app's Origin, which the browser sends from that address.",
+        "",
+        "## Errors",
+        "",
+        'Every error has the same shape, `ErrorBody`: `{ "statusCode": 404, "error": "Not Found", "message": "A sentence a person can act on." }`, with `fields` (a list of `{ path, message }`) when some fields need correcting. 401 means sign in first, 403 means your role cannot do this or the request did not come from the web app, 404 means the record does not exist or is not yours to see, and 429 means too many requests in a minute. Sign-in alone answers in the shape Better Auth uses, `{ message, code }`.',
       ].join("\n"),
+      contact: {
+        name: "Igbinosa Sasu",
+        url: "https://github.com/igbinosasasu/prudent-monitoring",
+      },
+      license: { name: "Proprietary, all rights reserved" },
     },
     security: {
       // The name Better Auth gives the session cookie over https.

@@ -186,7 +186,7 @@ export namespace create {
 }
 
 /**
- * Changes a transaction's details, for Prudent analysts and verifiers.
+ * Changes a transaction's details; its terms lock once a report is published, for Prudent analysts and verifiers.
  *
  * @tag Transactions
  * @security cookie

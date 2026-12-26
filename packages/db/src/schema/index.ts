@@ -3,6 +3,7 @@ export * from "./auth.js";
 export * from "./enums.js";
 export * from "./market.js";
 export * from "./organisations.js";
+export * from "./relations.js";
 export * from "./reports.js";
 export * from "./repayments.js";
 export * from "./risk.js";

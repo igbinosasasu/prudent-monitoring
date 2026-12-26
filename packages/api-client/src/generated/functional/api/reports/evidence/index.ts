@@ -15,7 +15,7 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
- * Adds one evidence file of up to 4 MB to a report, for Prudent analysts and verifiers.
+ * Adds one evidence file of up to 4 MB to a draft report, for the person who wrote the draft.
  *
  * Limited to 30 a minute per person.
  *
@@ -65,7 +65,7 @@ export namespace addEvidence {
 }
 
 /**
- * Removes an evidence file from a report, for Prudent analysts and verifiers.
+ * Removes an evidence file from a draft report, for the person who wrote the draft.
  *
  * @tag Reports
  * @security cookie

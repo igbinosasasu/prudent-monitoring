@@ -7,6 +7,6 @@ export default defineConfig({
     // Loaded by Node itself, not transformed by Vite, so a test and the app
     // share one copy of each module and its injection tokens.
     server: { deps: { external: [/\/dist\//] } },
-    include: ["test/**/*.test.ts"],
+    include: ["test/**/*.spec.ts"],
   },
 });

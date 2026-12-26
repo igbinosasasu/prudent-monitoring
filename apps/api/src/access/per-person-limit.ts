@@ -13,7 +13,7 @@ export const ONE_MINUTE_MS = 60_000;
  * Counts are kept in memory, which is right for one API instance. More than
  * one instance would need a shared store, such as Redis.
  */
-export const perPersonLimits: ThrottlerModuleOptions = {
+export const perPersonLimits = {
   // Each limited route sets its own limit; this is the window they share.
   throttlers: [{ ttl: ONE_MINUTE_MS, limit: 1 }],
   getTracker: (_request, context: ExecutionContext) => {
@@ -27,4 +27,4 @@ export const perPersonLimits: ThrottlerModuleOptions = {
   },
   errorMessage: (_context, { timeToBlockExpire }) =>
     `You have done this too many times in a minute. Try again in ${timeToBlockExpire} second${timeToBlockExpire === 1 ? "" : "s"}.`,
-};
+} satisfies ThrottlerModuleOptions;

@@ -1,12 +1,52 @@
 import { expect, type Browser, type Page } from "@playwright/test";
+import { resolve } from "node:path";
 import { E2E } from "../environment";
 
-/** A fresh browser session signed in through the sign-in page. */
-export async function signedIn(browser: Browser, email: string): Promise<Page> {
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await signIn(page, email);
-  return page;
+/** The demo people the files act as, each signed in once by auth.setup.ts. */
+export const PEOPLE = {
+  analyst: "analyst@prudent.example",
+  verifier: "verifier@prudent.example",
+  investorA: "investor.a@capital.example",
+  investorB: "investor.b@capital.example",
+  alpha: "alpha@commodities.example",
+} as const;
+
+export type Person = keyof typeof PEOPLE;
+
+export function sessionFile(person: string): string {
+  return resolve(__dirname, "../.auth", `${person}.json`);
+}
+
+/** The id of the record at this API path with this title, read as that page's person. */
+export async function idOf(
+  page: Page,
+  path: string,
+  title: string,
+): Promise<string> {
+  const reply: unknown = await (await page.request.get(path)).json();
+  const found = Array.isArray(reply)
+    ? reply.find(
+        (row: unknown) =>
+          typeof row === "object" &&
+          row !== null &&
+          Reflect.get(row, "title") === title,
+      )
+    : undefined;
+  const id: unknown =
+    typeof found === "object" && found !== null
+      ? Reflect.get(found, "id")
+      : undefined;
+  if (typeof id !== "string")
+    throw new Error(`Nothing titled "${title}" at ${path}`);
+  return id;
+}
+
+/** A browser already signed in as this person, from the saved session. */
+export async function as(browser: Browser, person: Person): Promise<Page> {
+  const context = await browser.newContext({
+    storageState: sessionFile(person),
+  });
+  return context.newPage();
 }
 
 export async function signIn(page: Page, email: string): Promise<void> {
@@ -62,24 +102,4 @@ export function lagosDate(daysFromToday: number): string {
   const lagos = new Date(Date.now() + 60 * 60 * 1000);
   lagos.setUTCDate(lagos.getUTCDate() + daysFromToday);
   return lagos.toISOString().slice(0, 10);
-}
-
-/** A YYYY-MM-DD date as the app writes it, "25 Dec 2026". */
-export function formatLagos(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-");
-  const months = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-  return `${Number(day)} ${months[Number(month) - 1] ?? ""} ${year}`;
 }

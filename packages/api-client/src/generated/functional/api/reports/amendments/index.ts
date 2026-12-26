@@ -15,7 +15,7 @@ import type {
 } from "../../../../../../../../apps/api/src/reports/report.types";
 
 /**
- * Starts an amendment to a published report, for Prudent analysts and verifiers.
+ * Starts an amendment to a published report with no version in progress, for Prudent analysts and verifiers.
  *
  * @tag Reports
  * @security cookie

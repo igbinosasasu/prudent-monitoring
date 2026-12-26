@@ -60,7 +60,7 @@ export namespace read {
 }
 
 /**
- * Submits a draft report for verification, for Prudent analysts and verifiers.
+ * Submits a draft report for verification, for the Prudent analyst or verifier who wrote it.
  *
  * @tag Reports
  * @security cookie
@@ -99,7 +99,7 @@ export namespace submit {
 }
 
 /**
- * Verifies a submitted report, for Prudent analysts and verifiers.
+ * Verifies a report in review, for a verifier who did not write the version.
  *
  * @tag Reports
  * @security cookie
@@ -138,7 +138,7 @@ export namespace verify {
 }
 
 /**
- * Shows what investors will see once the report is published, for Prudent analysts and verifiers.
+ * Shows what publishing a verified version would change, for verifiers.
  *
  * @tag Reports
  * @security cookie
@@ -177,7 +177,7 @@ export namespace preview {
 }
 
 /**
- * Publishes a verified report to investors, for Prudent analysts and verifiers.
+ * Publishes a verified version to investors, for a verifier who did not write it.
  *
  * @tag Reports
  * @security cookie

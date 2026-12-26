@@ -32,7 +32,7 @@ export class RepaymentsController {
   }
 
   /**
-   * Reverses a recorded repayment, for Prudent analysts and verifiers.
+   * Reverses a repayment that is not itself a reversal, for Prudent analysts and verifiers.
    *
    * @tag Repayments
    * @security cookie
@@ -48,7 +48,7 @@ export class RepaymentsController {
   }
 
   /**
-   * Closes an investment, for Prudent analysts and verifiers.
+   * Closes a fully repaid investment, for Prudent analysts and verifiers.
    *
    * @tag Repayments
    * @security cookie
