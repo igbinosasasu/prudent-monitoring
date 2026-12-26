@@ -83,7 +83,7 @@ export function TransactionDetail({
       return (
         <NotFound
           title="Transaction not found"
-          description="It does not exist, or it is not one you can see."
+          description="Check the link and try again."
           back={{
             href: transactionsHref(portal),
             label: "Back to transactions",
